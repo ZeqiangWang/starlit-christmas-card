@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#08050d" />
+    <title>星光圣诞贺卡 · 手势互动定制模板</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d0714'/%3E%3Cpath d='M16 4l3.1 7.5L27 12.4l-5.9 5.1 1.9 8L16 21.1l-7 4.4 1.9-8L5 12.4l7.9-.9z' fill='%23ffd98a'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body data-theme="roseGold">
+    <!-- file:// 协议守卫 -->
+    <script>
+      (function () {
+        if (location.protocol !== 'file:') return;
+        const box = document.createElement('div');
+        box.style.cssText =
+          'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#08050d;color:#fff6e6;padding:24px;font-family:"Microsoft YaHei",system-ui,sans-serif;';
+        box.innerHTML =
+          '<div style="max-width:480px;padding:28px;border-radius:18px;border:1px solid rgba(255,217,138,.3);background:rgba(24,14,24,.95);line-height:1.85">' +
+          '<h2 style="margin:0 0 10px;color:#ffd98a;font-size:20px">请通过本地服务或 HTTPS 网址打开</h2>' +
+          '<p style="margin:0 0 12px;font-size:14px;color:rgba(245,228,210,.8)">浏览器会拦截直接双击打开（<code>file://</code>）的 ES Module 与摄像头权限。</p>' +
+          '<ol style="margin:0;padding-left:20px;font-size:14px">' +
+          '<li>Windows 用户：双击项目目录中的 <code>start.bat</code></li>' +
+          '<li>其他系统：运行 <code>python serve.py</code> 后访问 <code>http://127.0.0.1:8788</code></li>' +
+          '<li>手机端使用摄像头：部署到 HTTPS 站点（如 GitHub Pages / Cloudflare Pages / Vercel）</li>' +
+          '</ol></div>';
+        document.addEventListener('DOMContentLoaded', () => document.body.appendChild(box));
+      })();
+    </script>
+
+    <!-- 3D 画布 & 烟花叠加层 -->
+    <div id="canvas-container"></div>
+    <canvas id="fireworks-canvas"></canvas>
+
+    <!-- 右上角快捷控制 -->
+    <div id="top-controls">
+      <button type="button" id="btn-bgm" class="icon-btn" title="开关音乐" aria-label="开关音乐">♫</button>
+      <button type="button" id="btn-hide" class="icon-btn" title="隐藏界面（快捷键 H）" aria-label="沉浸模式">✦</button>
+    </div>
+
+    <!-- 主 HUD -->
+    <div id="ui-layer">
+      <header class="hero-head">
+        <h1 id="main-title">Merry Christmas</h1>
+        <p id="main-subtitle">写给亲爱的你 · 愿今夜星光落满掌心</p>
+        <div class="status-row">
+          <div id="gesture-status" class="status-pill">准备开启星光圣诞树…</div>
+          <button type="button" id="heart-hint" class="heart-hint">🫶 比个心 · 解锁隐藏语音</button>
+        </div>
+      </header>
+
+      <div class="bottom-stack">
+        <p id="blessing-line" title="点击切换下一句祝福">愿你所遇皆温柔，所念皆有回响。</p>
+        <nav class="dock" aria-label="贺卡互动菜单">
+          <button type="button" id="dock-tree" class="dock-btn active">✊ 合拢</button>
+          <button type="button" id="dock-scatter" class="dock-btn">🖐 散开</button>
+          <button type="button" id="dock-photos" class="dock-btn">🖼️ 照片墙</button>
+          <button type="button" id="dock-letter" class="dock-btn">💌 信件</button>
+          <button type="button" id="dock-wishes" class="dock-btn">🌠 愿望</button>
+          <button type="button" id="dock-voice" class="dock-btn">🫶 语音</button>
+          <button type="button" id="dock-camera" class="dock-btn">📷 手势</button>
+          <button type="button" id="dock-studio" class="dock-btn">⚙️ 定制</button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- 比心识别进度环 -->
+    <div id="heart-progress" aria-hidden="true">💗</div>
+
+    <!-- 镜像摄像头骨架预览窗 -->
+    <div id="webcam-wrapper">
+      <video id="webcam" autoplay playsinline webkit-playsinline muted style="display: none"></video>
+      <canvas id="webcam-preview" width="160" height="120"></canvas>
+    </div>
+
+    <!-- 诊断信息（按 D 显示/隐藏） -->
+    <div id="diag"></div>
+
+    <!-- 轻提示 -->
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <!-- 照片聚焦浮层 -->
+    <div id="photo-focus-card" aria-live="polite">
+      <div class="pfc-head">
+        <span id="pfc-title">冬日记忆</span>
+        <span id="pfc-date">12.25</span>
+      </div>
+      <p id="pfc-note"></p>
+      <div class="pfc-actions">
+        <button type="button" id="pfc-prev">← 上一张</button>
+        <span id="pfc-index">1 / 6</span>
+        <button type="button" id="pfc-next">下一张 →</button>
+        <button type="button" id="pfc-close">收起</button>
+      </div>
+    </div>
+
+    <!-- 欢迎入场层 -->
+    <div id="welcome-overlay">
+      <div class="welcome-card">
+        <div class="welcome-badge">2026 圣诞手势贺卡</div>
+        <h2>一树星光 · 献给你</h2>
+        <p id="welcome-sub">
+          对着电脑或手机前置摄像头伸出手，<br />
+          让这棵粒子圣诞树为你散开、合拢、翻看照片，甚至解锁一段悄悄话。
+        </p>
+        <div class="gesture-guide">
+          <div class="gg-item">🖐 张开五指<span>粒子散开成漫天星云</span></div>
+          <div class="gg-item">✊ 握紧拳头<span>星光重新聚拢成树</span></div>
+          <div class="gg-item">👌 拇指食指捏合<span>随机抓取并放大照片</span></div>
+          <div class="gg-item">🫶 单手/双手比心<span>解锁隐藏语音彩蛋</span></div>
+        </div>
+        <div class="welcome-actions">
+          <button type="button" id="enter-btn" class="btn-primary">开启摄像头 · 体验手势魔法</button>
+          <button type="button" id="enter-touch-btn" class="btn-ghost">先用触屏 / 鼠标直接观赏</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗 1：照片墙 -->
+    <div id="modal-photos" class="modal-backdrop">
+      <div class="modal-panel wide">
+        <div class="modal-head">
+          <h3>🖼️ 记忆照片墙</h3>
+          <div style="display: flex; gap: 8px; align-items: center">
+            <button type="button" id="wall-add-btn" class="btn-ghost" style="padding: 6px 12px; font-size: 12.5px">
+              ＋ 添加照片
+            </button>
+            <input type="file" id="wall-photo-input" accept="image/*" multiple hidden />
+            <button type="button" class="modal-close" aria-label="关闭">×</button>
+          </div>
+        </div>
+        <div id="photo-wall-grid" class="photo-wall-grid"></div>
+      </div>
+    </div>
+
+    <!-- 弹窗 2：圣诞信件 -->
+    <div id="modal-letter" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h3 id="letter-title">一封圣诞来信</h3>
+          <button type="button" class="modal-close" aria-label="关闭">×</button>
+        </div>
+        <div class="letter-paper">
+          <div class="wax-seal">❤</div>
+          <div id="letter-greeting"></div>
+          <div id="letter-body"></div>
+          <div class="letter-foot">
+            <div id="letter-signature"></div>
+            <div id="letter-date"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗 3：愿望墙 -->
+    <div id="modal-wishes" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h3>🌠 圣诞愿望墙</h3>
+          <button type="button" class="modal-close" aria-label="关闭">×</button>
+        </div>
+        <form id="wish-form" class="wish-form">
+          <input type="text" id="wish-input" maxlength="60" placeholder="写下一个今年的圣诞愿望，放飞到树顶…" required />
+          <select id="wish-tag" aria-label="愿望标签">
+            <option>星愿</option>
+            <option>平安</option>
+            <option>喜乐</option>
+            <option>约定</option>
+          </select>
+          <button type="submit" class="btn-primary" style="padding: 9px 16px; border-radius: 10px; font-size: 13px">
+            放飞愿望
+          </button>
+        </form>
+        <div id="wish-list" class="wish-list"></div>
+      </div>
+    </div>
+
+    <!-- 弹窗 4：比心解锁隐藏语音 -->
+    <div id="modal-secret" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <h3 id="secret-title">比心解锁 · 隐藏语音</h3>
+          <button type="button" class="modal-close" aria-label="关闭">×</button>
+        </div>
+        <div class="secret-player">
+          <div class="vinyl-disc"><span>💗</span></div>
+          <p id="secret-subtitle"></p>
+          <blockquote id="secret-transcript" class="secret-transcript"></blockquote>
+          <div class="progress-track">
+            <div id="secret-progress-bar"></div>
+          </div>
+          <div id="secret-time">00:00 / 00:00</div>
+          <button type="button" id="secret-play-btn" class="btn-primary">▶ 播放隐藏语音</button>
+          <div id="secret-mode-badge"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗 5：模板定制工坊 -->
+    <div id="modal-studio" class="modal-backdrop">
+      <div class="modal-panel wide">
+        <div class="modal-head">
+          <h3>⚙️ 模板定制工坊（快速给不同的人做一张）</h3>
+          <button type="button" class="modal-close" aria-label="关闭">×</button>
+        </div>
+        <div class="studio-grid">
+          <div>
+            <label>切换光效配色主题</label>
+            <div class="theme-chips">
+              <button type="button" class="theme-chip" data-theme="roseGold">鎏金玫瑰（浪漫）</button>
+              <button type="button" class="theme-chip" data-theme="starlit">星夜翠绿（梦幻）</button>
+              <button type="button" class="theme-chip" data-theme="midnight">午夜香槟（经典）</button>
+            </div>
+          </div>
+
+          <div class="studio-row">
+            <div><label for="st-recipient">收卡人称呼</label><input id="st-recipient" /></div>
+            <div><label for="st-sender">署名</label><input id="st-sender" /></div>
+          </div>
+
+          <div class="studio-row">
+            <div><label for="st-title">主标题</label><input id="st-title" /></div>
+            <div><label for="st-subtitle">副标题</label><input id="st-subtitle" /></div>
+          </div>
+
+          <div>
+            <label for="st-blessings">轮播祝福语（每行一句）</label>
+            <textarea id="st-blessings" rows="3"></textarea>
+          </div>
+
+          <div class="studio-row">
+            <div><label for="st-letter-title">信件标题</label><input id="st-letter-title" /></div>
+            <div><label for="st-letter-greeting">信件抬头</label><input id="st-letter-greeting" /></div>
+          </div>
+
+          <div>
+            <label for="st-letter-body">信件正文（空一行分段）</label>
+            <textarea id="st-letter-body" rows="4"></textarea>
+          </div>
+
+          <div><label for="st-letter-sig">信件落款</label><input id="st-letter-sig" /></div>
+
+          <div>
+            <label for="st-secret-text">比心解锁的隐藏语音文字 / 悄悄话</label>
+            <textarea id="st-secret-text" rows="2"></textarea>
+          </div>
+
+          <div class="studio-actions">
+            <button type="button" id="st-apply-btn" class="btn-primary">✨ 立即应用预览</button>
+            <label class="btn-ghost" style="cursor: pointer; margin: 0">
+              🖼️ 追加照片
+              <input type="file" id="st-photo-input" accept="image/*" multiple hidden />
+            </label>
+            <label class="btn-ghost" style="cursor: pointer; margin: 0">
+              ♫ 上传背景音乐
+              <input type="file" id="st-bgm-input" accept="audio/*" hidden />
+            </label>
+            <label class="btn-ghost" style="cursor: pointer; margin: 0">
+              🎧 上传隐藏语音
+              <input type="file" id="st-voice-input" accept="audio/*" hidden />
+            </label>
+            <button type="button" id="st-record-btn" class="btn-ghost">🎙 现场录制隐藏语音</button>
+          </div>
+
+          <div class="studio-actions" style="border-top: 1px solid var(--border-soft); padding-top: 12px">
+            <button type="button" id="st-export-btn" class="btn-ghost">⬇ 导出配置 JSON</button>
+            <button type="button" id="st-import-btn" class="btn-ghost">⬆ 导入配置 JSON</button>
+            <input type="file" id="st-import-input" accept="application/json" hidden />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+星光手势圣诞贺卡 (Starlit Gesture Christmas Card)
+
+本项目以开源模板形式发布，遵循 Apache License 2.0（见 LICENSE）。
+
+======================================================================
+上游开源致谢与归属说明
+======================================================================
+
+1. wangxj26/starlit-christmas-tree
+   https://github.com/wangxj26/starlit-christmas-tree
+   License: Apache License 2.0
+   借鉴与复用：离线本地化 vendor/ 运行时资源、GLSL 点精灵粒子圣诞树着色器思路、
+   掌宽归一化手势防抖与 GPU→CPU 回退策略、Windows PowerShell 本地静态服务 serve.ps1。
+
+   （其上游源项目：echoezy9527/christmas-tree-generated-by-gemini-3，Apache-2.0）
+
+2. Timo8848/gesture-Christmas_tree-3d_with_photo
+   https://github.com/Timo8848/gesture-Christmas_tree-3d_with_photo
+   License: MIT License
+   借鉴与思路：黄金角螺旋拍立得照片墙排布方案与相对比例手势交互设计。
+
+======================================================================
+第三方组件许可
+======================================================================
+
+- three.js (r160)                MIT License              vendor/three/LICENSE
+- @mediapipe/tasks-vision        Apache License 2.0       vendor/mediapipe/
+- Cinzel Font                    SIL Open Font License 1.1 vendor/fonts/cinzel.woff2
