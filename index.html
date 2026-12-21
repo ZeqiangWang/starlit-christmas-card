@@ -84,9 +84,9 @@
     <div id="heart-progress" aria-hidden="true">💗</div>
     <div id="gesture-fx" aria-hidden="true"></div>
 
-    <!-- 镜像摄像头骨架预览窗（含手机翻转前后摄按钮） -->
-    <div id="webcam-wrapper">
-      <video id="webcam" autoplay playsinline webkit-playsinline muted style="display: none"></video>
+    <!-- 镜像摄像头实时画面 + 透明手部骨架叠加层（含手机翻转前后摄按钮） -->
+    <div id="webcam-wrapper" class="mirror">
+      <video id="webcam" autoplay playsinline webkit-playsinline muted></video>
       <canvas id="webcam-preview" width="160" height="120"></canvas>
       <button type="button" id="btn-cam-flip" class="cam-flip-btn" title="切换前置/后置摄像头" aria-label="切换前后摄像头">⇄</button>
     </div>

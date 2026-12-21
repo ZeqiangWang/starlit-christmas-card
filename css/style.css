@@ -277,19 +277,35 @@ body.ui-hidden #diag {
   transition: opacity 0.35s, transform 0.35s;
 }
 #webcam-wrapper.active {
-  opacity: 0.92;
+  opacity: 0.94;
   transform: translateY(0) scale(1);
   pointer-events: auto;
 }
+#webcam {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
 #webcam-preview {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  pointer-events: none;
+}
+#webcam-wrapper.mirror #webcam,
+#webcam-wrapper.mirror #webcam-preview {
+  transform: scaleX(-1);
 }
 .cam-flip-btn {
   position: absolute;
   top: 6px;
   right: 6px;
+  z-index: 3;
   width: 24px;
   height: 24px;
   border-radius: 50%;

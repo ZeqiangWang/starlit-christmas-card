@@ -275,6 +275,7 @@ async function init() {
   // 跨端手势控制器
   gestures = new GestureController({
     onStatus: (msg) => ui.setStatus(msg),
+    onToast: (msg, dur) => ui.showToast(msg, dur),
     onDiag: (txt) => ui.setDiag(txt),
     onAction: (action) => {
       if (action === 'FIST') {
