@@ -395,6 +395,11 @@ export class CardUI {
     this.elMusicBadge?.addEventListener('click', toggleMusic);
     document.getElementById('btn-hide')?.addEventListener('click', () => this.toggleUIHidden());
 
+    // 手机端点击顶部状态胶囊即可开关实时手势诊断面板（无需按 D 键）
+    this.elStatus?.addEventListener('click', () => {
+      document.body.classList.toggle('show-diag');
+    });
+
     // 点击底部祝福语切换下一句
     this.elBlessing?.addEventListener('click', () => this.showBlessing(this.blessingIdx + 1));
 

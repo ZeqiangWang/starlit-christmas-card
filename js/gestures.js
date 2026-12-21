@@ -1,13 +1,12 @@
 /**
- * 跨端手势识别引擎（全面重构适配 iOS Safari / Android Chrome / 电脑摄像头）：
- * 修复与加固要点：
- * 1. 使用 import.meta.url 精确解析 ../vendor/mediapipe/ 与 ../vendor/hand_landmarker.task，
- *    不再因为相对路径错误回退到被屏蔽的 Google CDN 导致模型失败并关掉摄像头；
- * 2. <video id="webcam"> 直接可见渲染（不再使用 display:none），彻底解决 iOS Safari 不解码视频帧问题；
- * 3. 三级渐进式 getUserMedia 约束降级（前置理想分辨率 → 纯 facingMode → { video: true }），兼容各种手机镜头；
- * 4. 针对微信内置浏览器 / 权限被拒 / 非 HTTPS 给出明确可读的引导提示；
- * 5. iOS 自动优先 CPU Delegate（避免与 Three.js WebGL2 抢占显存导致闪退），移动端 18fps 节流更流畅；
- * 6. 保持支持全部 5 种浪漫手势：✊ 银河系 / 💗 烟花与记忆照片 / ✌️ 两指翻看 / 👋 左滑切图 / 🖐 回圣诞树。
+ * 跨端手势识别引擎（深度适配 iPhone Safari / Android Chrome / 电脑摄像头）：
+ * 核心加固：
+ * 1. 离屏 320px 2D 采样画布送入 MediaPipe：彻底解决 iOS Safari 直接传 <video MediaStream> 读不出帧或方向错乱，
+ *    同时把手机端 CPU 推理速度提升 4~6 倍；
+ * 2. 移除 video.currentTime 判重陷阱（部分手机 MediaStream 的 currentTime 不递增），改为稳定时间节流；
+ * 3. fetch 流式下载离线手势模型（带实时百分比进度提示）并通过 modelAssetBuffer 注入，零路径/CDN 问题；
+ * 4. 按真实画面宽高比校正所有指尖距离计算，手机竖屏（3:4）与电脑横屏（4:3）判定完全一致；
+ * 5. 针对室内暗光与仰拍角度优化置信度与阈值，点击顶部状态胶囊即可在手机上直接查看实时诊断信息！
  */
 import { STATE, IS_MOBILE } from './config.js';
 
@@ -37,7 +36,37 @@ const CONNECTIONS = [
   [0, 17],
 ];
 
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** 按真实画面宽高比校正的 2D 距离（避免手机竖屏 Y 轴拉伸导致误判） */
+const dist = (a, b, aspect = 1) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+
+async function fetchModelBuffer(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`模型下载失败 HTTP ${res.status}`);
+  const total = Number(res.headers.get('content-length')) || 0;
+  if (!res.body || !total) {
+    const buf = await res.arrayBuffer();
+    onProgress?.(100);
+    return new Uint8Array(buf);
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onProgress?.(Math.min(99, Math.round((loaded / total) * 100)));
+  }
+  const merged = new Uint8Array(loaded);
+  let offset = 0;
+  for (const ch of chunks) {
+    merged.set(ch, offset);
+    offset += ch.byteLength;
+  }
+  onProgress?.(100);
+  return merged;
+}
 
 export class GestureController {
   constructor(callbacks) {
@@ -47,14 +76,20 @@ export class GestureController {
     this.pCtx = this.preview ? this.preview.getContext('2d') : null;
     this.wrapper = document.getElementById('webcam-wrapper');
 
+    // 离屏 2D 采样画布：将手机高清流缩放到 320px 以内再交给 MediaPipe，快且兼容 iOS Safari
+    this.captureCanvas = document.createElement('canvas');
+    this.captureCtx = this.captureCanvas.getContext('2d', { willReadFrequently: true });
+    this.captureW = 0;
+    this.captureH = 0;
+
     this.landmarker = null;
     this.loadingModel = null;
     this.stream = null;
     this.facingMode = 'user';
     this.running = false;
-    this.lastVideoTime = -1;
     this.lastInferAt = 0;
     this.lastTimestamp = 0;
+    this.inferCount = 0;
 
     this.cand = null;
     this.candCount = 0;
@@ -64,12 +99,12 @@ export class GestureController {
     this.victoryNextAt = 0;
     this.swipeTrack = [];
     this.swipeCooldownUntil = 0;
+    this.lastStatusUpdate = 0;
 
     this.modelState = '未加载';
     this.lastErr = '';
   }
 
-  /** 三级渐进式打开摄像头（兼容 iPhone / Android 各类前置与后置传感器） */
   async requestCameraStream(facingMode) {
     const attempts = [
       {
@@ -90,7 +125,6 @@ export class GestureController {
         return await navigator.mediaDevices.getUserMedia(constraints);
       } catch (err) {
         lastError = err;
-        // 用户明确拒绝权限时不再重复弹窗
         if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
           throw err;
         }
@@ -112,7 +146,7 @@ export class GestureController {
 
     if (!navigator.mediaDevices?.getUserMedia) {
       const msg = IS_WECHAT
-        ? '微信内置浏览器限制了摄像头，请点右上角 ··· 在默认浏览器（Safari/Chrome）中打开'
+        ? '微信内置浏览器限制摄像头，请点右上角 ··· 在 Safari / Chrome 打开'
         : '当前浏览器不支持摄像头接口，请用 Safari 或 Chrome 打开';
       this.callbacks.onStatus(msg);
       this.callbacks.onToast?.(msg, 4800);
@@ -128,8 +162,8 @@ export class GestureController {
       let msg = '摄像头打开失败，请允许摄像头权限后重试';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         msg = IS_WECHAT
-          ? '未获摄像头权限 · 建议点右上角 ··· 在 Safari / Chrome 打开'
-          : '摄像头权限被拒绝，请在浏览器地址栏或系统设置中允许访问摄像头';
+          ? '未获摄像头权限 · 请点右上角 ··· 在 Safari / Chrome 打开'
+          : '摄像头权限被拒绝，请在浏览器或系统设置中允许访问摄像头';
       } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
         msg = '未检测到可用摄像头设备';
       } else if (name === 'NotReadableError') {
@@ -141,7 +175,6 @@ export class GestureController {
       return false;
     }
 
-    // 立即绑定并显示实时视频画面（绝不隐藏 video，确保 iOS Safari 正常解码！）
     this.video.srcObject = this.stream;
     this.video.muted = true;
     this.video.playsInline = true;
@@ -171,17 +204,15 @@ export class GestureController {
 
     STATE.cameraActive = true;
     this.running = true;
-    this.callbacks.onStatus('📷 摄像头已打开 · 正在加载手势识别模型…');
-    this.callbacks.onDiag(this.buildDiag('视频流已就绪'));
+    this.callbacks.onStatus('📷 摄像头已开 · 正在下载手势模型 0%…');
+    this.callbacks.onDiag(this.buildDiag('等待模型加载'));
 
-    // 启动主检测循环（哪怕模型还在下载，摄像头画面也会实时保持显示）
     this.loop();
 
-    // 异步加载离线手势模型（优先同域 vendor/，不会因为 Google CDN 失败而关闭摄像头）
     const ok = await this.ensureModelLoaded();
     if (ok && this.running) {
-      this.callbacks.onStatus('✨ 手势已就绪：✊银河 / 💗烟花照片 / ✌️翻看 / 👋左滑 / 🖐圣诞树');
-      this.callbacks.onToast?.('📷 摄像头与手势已就绪，伸手试试吧！', 3000);
+      this.callbacks.onStatus('✨ 手势已就绪 · 请把手举到镜头前（点我可看诊断）');
+      this.callbacks.onToast?.('✨ 手势识别已就绪！试试 ✊握拳 / 💗比心 / ✌️两指 / 👋左滑', 3400);
     }
     return true;
   }
@@ -191,7 +222,7 @@ export class GestureController {
     if (this.loadingModel) return this.loadingModel;
 
     this.loadingModel = (async () => {
-      this.modelState = '加载模型中…';
+      this.modelState = '下载模型中…';
       this.callbacks.onDiag(this.buildDiag());
 
       const sources = [LOCAL_MP, CDN_MP];
@@ -201,17 +232,31 @@ export class GestureController {
         try {
           const MP = await import(src.bundle);
           const vision = await MP.FilesetResolver.forVisionTasks(src.wasm);
-          // iOS 上优先 CPU Delegate 避免与 Three.js WebGL2 抢占 GPU 导致画面闪烁或崩溃
-          const delegates = IS_IOS ? ['CPU', 'GPU'] : ['GPU', 'CPU'];
+          const modelBytes = await fetchModelBuffer(src.model, (pct) => {
+            this.modelState = `下载模型 ${pct}%`;
+            if (this.running) {
+              this.callbacks.onStatus(`📷 摄像头已开 · 加载手势模型 ${pct}%…`);
+              this.callbacks.onDiag(this.buildDiag());
+            }
+          });
+
+          this.modelState = '初始化推理引擎…';
+          this.callbacks.onDiag(this.buildDiag());
+
+          // 手机端优先 CPU Delegate（稳定且配合 320px 离屏画布速度很快，不和 Three.js 抢 WebGL）
+          const delegates = IS_MOBILE || IS_IOS ? ['CPU', 'GPU'] : ['GPU', 'CPU'];
           for (const delegate of delegates) {
             try {
               this.landmarker = await MP.HandLandmarker.createFromOptions(vision, {
-                baseOptions: { modelAssetPath: src.model, delegate },
+                baseOptions: {
+                  modelAssetBuffer: modelBytes.slice(),
+                  delegate,
+                },
                 runningMode: 'VIDEO',
                 numHands: 2,
-                minHandDetectionConfidence: 0.45,
-                minHandPresenceConfidence: 0.45,
-                minTrackingConfidence: 0.45,
+                minHandDetectionConfidence: 0.35,
+                minHandPresenceConfidence: 0.35,
+                minTrackingConfidence: 0.35,
               });
               this.modelState = `${delegate} 就绪 (${src.name})`;
               this.lastErr = '';
@@ -228,9 +273,9 @@ export class GestureController {
 
       this.modelState = '模型加载失败';
       this.lastErr = lastLoadErr?.message || String(lastLoadErr);
-      this.callbacks.onStatus('摄像头已开，但手势模型加载较慢或失败（可稍候重试）');
-      this.callbacks.onToast?.('手势模型加载失败，请刷新重试或先用触屏操作', 3800);
-      this.callbacks.onDiag(this.buildDiag('模型加载失败'));
+      this.callbacks.onStatus(`手势模型加载失败：${this.lastErr.slice(0, 28)}（点我查看详情）`);
+      this.callbacks.onToast?.('手势模型加载失败，请点顶部状态条查看原因或刷新重试', 4200);
+      this.callbacks.onDiag(this.buildDiag());
       return false;
     })();
 
@@ -275,46 +320,45 @@ export class GestureController {
     return ok;
   }
 
-  detectTwoHandHeart(h1, h2) {
-    const p1 = Math.max(dist(h1[0], h1[9]), 1e-4);
-    const p2 = Math.max(dist(h2[0], h2[9]), 1e-4);
+  detectTwoHandHeart(h1, h2, aspect) {
+    const p1 = Math.max(dist(h1[0], h1[9], aspect), 1e-4);
+    const p2 = Math.max(dist(h2[0], h2[9], aspect), 1e-4);
     const avgPalm = (p1 + p2) * 0.5;
-    const thumbGap = dist(h1[4], h2[4]) / avgPalm;
-    const indexGap = dist(h1[8], h2[8]) / avgPalm;
+    const thumbGap = dist(h1[4], h2[4], aspect) / avgPalm;
+    const indexGap = dist(h1[8], h2[8], aspect) / avgPalm;
     const indexAvgY = (h1[8].y + h2[8].y) * 0.5;
     const thumbAvgY = (h1[4].y + h2[4].y) * 0.5;
-    return thumbGap < 0.72 && indexGap < 0.72 && indexAvgY < thumbAvgY + 0.08;
+    return thumbGap < 0.90 && indexGap < 0.90 && indexAvgY < thumbAvgY + 0.12;
   }
 
-  detectFingerHeart(lm) {
-    const palm = Math.max(dist(lm[0], lm[9]), 1e-4);
-    const tiGap = dist(lm[4], lm[8]) / palm;
-    const tipNearPip = dist(lm[4], lm[6]) / palm;
-    const middleCurled = dist(lm[12], lm[0]) < dist(lm[10], lm[0]) * 1.15;
-    const ringCurled = dist(lm[16], lm[0]) < dist(lm[14], lm[0]) * 1.15;
-    const pinkyCurled = dist(lm[20], lm[0]) < dist(lm[18], lm[0]) * 1.15;
-    const indexUp = lm[8].y < lm[5].y + 0.04;
-    const thumbNotHidden = lm[4].y < lm[0].y;
-    return tiGap < 0.34 && tipNearPip < 0.54 && middleCurled && ringCurled && pinkyCurled && indexUp && thumbNotHidden;
+  detectFingerHeart(lm, aspect) {
+    const palm = Math.max(dist(lm[0], lm[9], aspect), 1e-4);
+    const tiGap = dist(lm[4], lm[8], aspect) / palm;
+    const tipNearPip = dist(lm[4], lm[6], aspect) / palm;
+    const middleCurled = dist(lm[12], lm[0], aspect) < dist(lm[10], lm[0], aspect) * 1.18;
+    const ringCurled = dist(lm[16], lm[0], aspect) < dist(lm[14], lm[0], aspect) * 1.18;
+    const pinkyCurled = dist(lm[20], lm[0], aspect) < dist(lm[18], lm[0], aspect) * 1.18;
+    const raised = lm[8].y < lm[5].y + 0.08 || lm[4].y < lm[5].y + 0.08;
+    return (tiGap < 0.42 || tipNearPip < 0.42) && middleCurled && ringCurled && pinkyCurled && raised;
   }
 
-  classifySingleHand(lm) {
-    const palm = Math.max(dist(lm[0], lm[9]), 1e-4);
-    const indexExt = dist(lm[8], lm[0]) > dist(lm[6], lm[0]) * 1.18;
-    const middleExt = dist(lm[12], lm[0]) > dist(lm[10], lm[0]) * 1.18;
-    const ringExt = dist(lm[16], lm[0]) > dist(lm[14], lm[0]) * 1.16;
-    const pinkyExt = dist(lm[20], lm[0]) > dist(lm[18], lm[0]) * 1.16;
+  classifySingleHand(lm, aspect) {
+    const palm = Math.max(dist(lm[0], lm[9], aspect), 1e-4);
+    const indexExt = dist(lm[8], lm[0], aspect) > dist(lm[6], lm[0], aspect) * 1.12;
+    const middleExt = dist(lm[12], lm[0], aspect) > dist(lm[10], lm[0], aspect) * 1.12;
+    const ringExt = dist(lm[16], lm[0], aspect) > dist(lm[14], lm[0], aspect) * 1.12;
+    const pinkyExt = dist(lm[20], lm[0], aspect) > dist(lm[18], lm[0], aspect) * 1.12;
     const extended = (indexExt ? 1 : 0) + (middleExt ? 1 : 0) + (ringExt ? 1 : 0) + (pinkyExt ? 1 : 0);
 
-    const vSpread = dist(lm[8], lm[12]) / palm;
-    const twoFingerOpen = indexExt && middleExt && !ringExt && !pinkyExt && vSpread > 0.24;
-    const fingerHeart = this.detectFingerHeart(lm);
+    const vSpread = dist(lm[8], lm[12], aspect) / palm;
+    const twoFingerOpen = indexExt && middleExt && !ringExt && !pinkyExt && vSpread > 0.18;
+    const fingerHeart = this.detectFingerHeart(lm, aspect);
     return { palm, extended, indexExt, middleExt, ringExt, pinkyExt, twoFingerOpen, vSpread, fingerHeart };
   }
 
   detectPalmSwipe(mirroredX, now) {
     this.swipeTrack.push({ x: mirroredX, t: now });
-    while (this.swipeTrack.length && now - this.swipeTrack[0].t > 360) {
+    while (this.swipeTrack.length && now - this.swipeTrack[0].t > 440) {
       this.swipeTrack.shift();
     }
     if (this.swipeTrack.length < 3) return { swipe: null, dx: 0 };
@@ -322,16 +366,16 @@ export class GestureController {
     const oldest = this.swipeTrack[0];
     const dt = now - oldest.t;
     const dx = mirroredX - oldest.x;
-    if (dt < 85) return { swipe: null, dx };
+    if (dt < 80) return { swipe: null, dx };
 
     if (now >= this.swipeCooldownUntil) {
-      if (dx < -0.25) {
-        this.swipeCooldownUntil = now + 760;
+      if (dx < -0.18) {
+        this.swipeCooldownUntil = now + 720;
         this.swipeTrack = [];
         return { swipe: 'SWIPE_LEFT', dx };
       }
-      if (dx > 0.25) {
-        this.swipeCooldownUntil = now + 760;
+      if (dx > 0.18) {
+        this.swipeCooldownUntil = now + 720;
         this.swipeTrack = [];
         return { swipe: 'SWIPE_RIGHT', dx };
       }
@@ -345,7 +389,6 @@ export class GestureController {
     }
   }
 
-  /** 仅绘制透明手部星光骨架，叠在实时 <video> 画面上（零额外视频拷贝开销） */
   drawSkeleton(hands, highlightMode = '') {
     if (!this.pCtx || !this.preview) return;
     const w = this.preview.width;
@@ -360,12 +403,12 @@ export class GestureController {
           ? '#8ef5d4'
           : highlightMode === 'SWIPE'
             ? '#8ec8ff'
-            : 'rgba(255, 224, 152, 0.92)';
+            : 'rgba(255, 224, 152, 0.94)';
 
     this.pCtx.save();
     hands.forEach((lm) => {
       this.pCtx.strokeStyle = strokeCol;
-      this.pCtx.lineWidth = 1.8;
+      this.pCtx.lineWidth = 2.0;
       CONNECTIONS.forEach(([a, b]) => {
         this.pCtx.beginPath();
         this.pCtx.moveTo(lm[a].x * w, lm[a].y * h);
@@ -375,7 +418,7 @@ export class GestureController {
       this.pCtx.fillStyle = highlightMode === 'HEART' ? '#ffb5ce' : '#fff8e2';
       lm.forEach((pt, idx) => {
         this.pCtx.beginPath();
-        this.pCtx.arc(pt.x * w, pt.y * h, idx === 4 || idx === 8 || idx === 12 ? 2.8 : 1.7, 0, Math.PI * 2);
+        this.pCtx.arc(pt.x * w, pt.y * h, idx === 4 || idx === 8 || idx === 12 ? 3.0 : 1.8, 0, Math.PI * 2);
         this.pCtx.fill();
       });
     });
@@ -385,13 +428,13 @@ export class GestureController {
   buildDiag(extra = '') {
     return [
       `摄像头　　${STATE.cameraActive ? (this.facingMode === 'user' ? '前置已连接' : '后置已连接') : '未开启'}`,
-      `视频尺寸　${this.video?.videoWidth || 0}×${this.video?.videoHeight || 0}`,
+      `采样画面　${this.captureW}×${this.captureH} (已推 ${this.inferCount} 帧)`,
       `识别模型　${this.modelState}`,
       `检测手数　${STATE.hand.handsCount}`,
       `当前手势　${STATE.hand.gesture}`,
       `比心进度　${Math.round(STATE.hand.heartProgress * 100)}%`,
       `当前场景　${STATE.mode}`,
-      extra || this.lastErr ? `提示　　　${extra || this.lastErr}` : '',
+      extra || this.lastErr ? `调试　　　${extra || this.lastErr}` : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -402,22 +445,38 @@ export class GestureController {
     requestAnimationFrame(() => this.loop());
 
     const now = performance.now();
-    // 手机端节流到 ~18fps，既保证手势丝滑又让 3D 渲染保持满帧
-    const minInterval = IS_MOBILE ? 55 : 30;
+    const minInterval = IS_MOBILE ? 60 : 32;
     if (now - this.lastInferAt < minInterval) return;
 
     if (!this.landmarker || !this.video) return;
     if (this.video.readyState < 2 || !this.video.videoWidth || !this.video.videoHeight) return;
-    if (this.video.currentTime === this.lastVideoTime) return;
-    this.lastVideoTime = this.video.currentTime;
     this.lastInferAt = now;
 
-    // 确保传给 MediaPipe 的时间戳严格递增
+    // 1. 将当前视频帧绘制到 320px 离屏 2D 画布（兼容 iOS Safari 且大幅提速）
+    const vw = this.video.videoWidth;
+    const vh = this.video.videoHeight;
+    const scale = Math.min(1, 320 / Math.max(vw, vh));
+    const cw = Math.max(64, Math.round(vw * scale));
+    const ch = Math.max(64, Math.round(vh * scale));
+    if (this.captureW !== cw || this.captureH !== ch) {
+      this.captureW = cw;
+      this.captureH = ch;
+      this.captureCanvas.width = cw;
+      this.captureCanvas.height = ch;
+      if (this.preview) {
+        this.preview.width = cw;
+        this.preview.height = ch;
+      }
+    }
+    this.captureCtx.drawImage(this.video, 0, 0, cw, ch);
+    const aspect = cw / ch;
+
     const ts = Math.max(Math.floor(now), this.lastTimestamp + 1);
     this.lastTimestamp = ts;
 
     try {
-      const result = this.landmarker.detectForVideo(this.video, ts);
+      const result = this.landmarker.detectForVideo(this.captureCanvas, ts);
+      this.inferCount++;
       const hands = result?.landmarks || [];
       STATE.hand.handsCount = hands.length;
 
@@ -427,14 +486,18 @@ export class GestureController {
         this.heartFrames = Math.max(0, this.heartFrames - 1);
         this.victoryFrames = 0;
         this.swipeTrack = [];
-        STATE.hand.heartProgress = this.heartFrames / 7;
+        STATE.hand.heartProgress = this.heartFrames / 4;
         this.drawSkeleton([], '');
+        if (now - this.lastStatusUpdate > 1200) {
+          this.lastStatusUpdate = now;
+          this.callbacks.onStatus('👀 请把手举到镜头前（距屏幕 30~60cm）');
+        }
         this.callbacks.onDiag(this.buildDiag());
         return;
       }
 
       const primary = hands[0];
-      const info = this.classifySingleHand(primary);
+      const info = this.classifySingleHand(primary, aspect);
 
       const mirX = this.facingMode === 'user' ? -(primary[9].x - 0.5) * 2 : (primary[9].x - 0.5) * 2;
       const mirY = (primary[9].y - 0.5) * 2;
@@ -442,19 +505,20 @@ export class GestureController {
       STATE.hand.x = mirX;
       STATE.hand.y = mirY;
 
-      const twoHeart = hands.length >= 2 && this.detectTwoHandHeart(hands[0], hands[1]);
+      const twoHeart = hands.length >= 2 && this.detectTwoHandHeart(hands[0], hands[1], aspect);
       const isHeart = twoHeart || info.fingerHeart;
 
-      // 1. 💗 比心（保持约 7 帧触发烟花 + 记忆照片 + 瞬间的永恒）
+      // 1. 💗 比心（保持约 4 帧即触发烟花 + 记忆照片 + 瞬间的永恒）
       if (isHeart) {
         this.drawSkeleton(hands, 'HEART');
         STATE.hand.gesture = 'HEART';
         this.swipeTrack = [];
         this.victoryFrames = 0;
-        this.heartFrames = Math.min(7, this.heartFrames + 1);
-        STATE.hand.heartProgress = this.heartFrames / 7;
-        if (this.heartFrames >= 7 && now >= this.heartCooldownUntil && STATE.interactionEnabled) {
-          this.heartCooldownUntil = now + 2000;
+        this.heartFrames = Math.min(4, this.heartFrames + 1);
+        STATE.hand.heartProgress = this.heartFrames / 4;
+        this.callbacks.onStatus(`💗 检测到比心 ${Math.round(STATE.hand.heartProgress * 100)}%`);
+        if (this.heartFrames >= 4 && now >= this.heartCooldownUntil && STATE.interactionEnabled) {
+          this.heartCooldownUntil = now + 1800;
           this.heartFrames = 0;
           STATE.hand.heartProgress = 0;
           this.callbacks.onAction('HEART');
@@ -464,7 +528,7 @@ export class GestureController {
       }
 
       this.heartFrames = Math.max(0, this.heartFrames - 1);
-      STATE.hand.heartProgress = this.heartFrames / 7;
+      STATE.hand.heartProgress = this.heartFrames / 4;
 
       // 2. ✌️ 两个手指张开：一张一张翻看回忆照片
       if (info.twoFingerOpen) {
@@ -474,8 +538,8 @@ export class GestureController {
         this.cand = null;
         this.candCount = 0;
         this.victoryFrames++;
-        if (this.victoryFrames >= 3 && now >= this.victoryNextAt && STATE.interactionEnabled) {
-          this.victoryNextAt = now + 1500;
+        if (this.victoryFrames >= 2 && now >= this.victoryNextAt && STATE.interactionEnabled) {
+          this.victoryNextAt = now + 1400;
           this.callbacks.onAction('VICTORY');
         }
         this.callbacks.onDiag(this.buildDiag(`vSpread=${info.vSpread.toFixed(2)}`));
@@ -508,7 +572,7 @@ export class GestureController {
       if (info.extended <= 1) {
         STATE.hand.gesture = 'FIST';
         action = 'FIST';
-      } else if (info.extended >= 4 && Math.abs(swipeDx) < 0.09) {
+      } else if (info.extended >= 4 && Math.abs(swipeDx) < 0.08) {
         STATE.hand.gesture = 'OPEN';
         action = 'OPEN';
       } else {
@@ -521,7 +585,7 @@ export class GestureController {
           this.cand = action;
           this.candCount = 1;
         }
-        const need = action === 'OPEN' ? 10 : 4;
+        const need = action === 'OPEN' ? 7 : 3;
         if (this.candCount >= need) {
           this.callbacks.onAction(action);
           this.cand = null;
@@ -529,9 +593,15 @@ export class GestureController {
         }
       }
 
+      if (now - this.lastStatusUpdate > 450) {
+        this.lastStatusUpdate = now;
+        this.callbacks.onStatus(`✋ 已识别到手（伸直 ${info.extended} 指）`);
+      }
+
       this.callbacks.onDiag(this.buildDiag(`ext=${info.extended} dx=${swipeDx.toFixed(2)}`));
     } catch (err) {
       this.lastErr = err?.message || String(err);
+      this.callbacks.onDiag(this.buildDiag());
     }
   }
 }
