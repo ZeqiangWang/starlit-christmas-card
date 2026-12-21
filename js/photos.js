@@ -1,8 +1,9 @@
 /**
- * 3D 拍立得照片墙管理器：
- * - 黄金角螺旋排布（避免照片数量正好整除圈数时叠成一列）
- * - 支持自定义图片路径、内置浪漫插画记忆卡兜底、运行时批量上传
- * - FOCUS 聚焦模式下平滑飞至镜头前，并回传元数据（标题、日期、记忆寄语）
+ * 3D 拍立得记忆照片墙管理器：
+ * - TREE 态：黄金角螺旋排布，环绕在圣诞树外围
+ * - GALAXY 态：柔和退场隐藏，让 3D 旋涡银河系完整璀璨呈现
+ * - MEMORIES 态（比心解锁）：所有记忆照片化作弧形 3D 全景画廊浮现在眼前，
+ *   当前照片居中放大，左右排布更多回忆卡片，支持「✌️ 两指张开一张张翻看」与「👋 手掌左滑/右滑切换」！
  */
 import * as THREE from 'three';
 import { SCENE_CONFIG } from './config.js';
@@ -11,6 +12,7 @@ import { createMemoryCardDataUrl } from './textures.js';
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const _tmpScale = new THREE.Vector3();
 const _tmpTarget = new THREE.Vector3();
+const _tmpLook = new THREE.Vector3();
 const _invMatrix = new THREE.Matrix4();
 
 export class PhotoWall {
@@ -28,10 +30,17 @@ export class PhotoWall {
       emissive: 0x261500,
       emissiveIntensity: 0.14,
     });
+    // 用于平滑记录左右滑动时的轻盈惯性偏移
+    this.slideImpulse = 0;
   }
 
   getMeshes() {
     return this.items.map((it) => it.mesh);
+  }
+
+  triggerSlide(dir) {
+    // dir = +1（向左滑切下一张），dir = -1（向右滑切上一张）
+    this.slideImpulse = dir * 3.8;
   }
 
   clear() {
@@ -187,34 +196,74 @@ export class PhotoWall {
     });
   }
 
-  update(dt, mode, focusTargetMesh, camera) {
-    const focusWorld = new THREE.Vector3(0, 2.2, Math.max(camera.position.z - 16.5, 22));
-    this.items.forEach((it) => {
-      const isFocused = mode === 'FOCUS' && it.mesh === focusTargetMesh;
+  update(dt, mode, activeIndex, camera, elapsed = 0) {
+    const n = this.items.length;
+    if (!n) return;
+
+    this.slideImpulse *= Math.exp(-7.5 * dt);
+    const isNarrow = window.innerWidth < 640;
+    const frontZ = Math.max(camera.position.z - (isNarrow ? 18.5 : 17.5), 22);
+    const spacingX = isNarrow ? 5.8 : 7.6;
+
+    _invMatrix.copy(this.mainGroup.matrixWorld).invert();
+
+    this.items.forEach((it, idx) => {
       let target;
       let s;
 
-      if (isFocused) {
-        _invMatrix.copy(this.mainGroup.matrixWorld).invert();
-        target = _tmpTarget.copy(focusWorld).applyMatrix4(_invMatrix);
-        it.mesh.lookAt(camera.position);
-        s = window.innerWidth < 640 ? 3.2 : 4.2;
-      } else if (mode === 'SCATTER' || mode === 'FOCUS') {
+      if (mode === 'MEMORIES') {
+        // 计算相对于当前选中照片的环形位置（-floor(n/2) .. +floor(n/2)）
+        let rel = idx - activeIndex;
+        if (rel > n / 2) rel -= n;
+        if (rel < -n / 2) rel += n;
+
+        const absRel = Math.abs(rel);
+        const bob = Math.sin(elapsed * 1.4 + idx * 1.2) * 0.22;
+
+        if (absRel <= 3) {
+          // 弧形 3D 全景记忆画廊：中间最大最清晰，左右柔和后退并面向镜头
+          const worldX = rel * spacingX + this.slideImpulse;
+          const worldY = (rel === 0 ? 2.1 : 1.7 - absRel * 0.25) + bob;
+          const worldZ = frontZ - absRel * absRel * 1.9 - absRel * 2.2;
+          _tmpTarget.set(worldX, worldY, worldZ).applyMatrix4(_invMatrix);
+          target = _tmpTarget;
+
+          // 朝向镜头前方一点，让左右侧卡片呈现自然的弧形斜角
+          _tmpLook.set(camera.position.x + worldX * 0.22, camera.position.y, camera.position.z);
+          it.mesh.lookAt(_tmpLook);
+
+          if (rel === 0) s = isNarrow ? 2.9 : 3.85;
+          else if (absRel === 1) s = isNarrow ? 1.85 : 2.35;
+          else if (absRel === 2) s = isNarrow ? 1.3 : 1.65;
+          else s = 1.1;
+        } else {
+          // 其余更多记忆照片环绕漂浮在远景星海里，营造“满满回忆”的氛围
+          const bgAngle = (idx / n) * Math.PI * 2 + elapsed * 0.08;
+          const bgR = isNarrow ? 18 : 23;
+          _tmpTarget.set(
+            Math.cos(bgAngle) * bgR,
+            Math.sin(idx * 2.1) * 7.5 + 2.5,
+            frontZ - 14 - Math.sin(bgAngle) * 7
+          ).applyMatrix4(_invMatrix);
+          target = _tmpTarget;
+          it.mesh.lookAt(camera.position);
+          s = 1.05;
+        }
+      } else if (mode === 'GALAXY') {
+        // 银河系模式下照片轻柔收起，让璀璨星河毫无遮挡
         target = it.posScatter;
-        it.mesh.rotation.x += it.spinSpeed.x * dt;
-        it.mesh.rotation.y += it.spinSpeed.y * dt;
-        it.mesh.rotation.z += it.spinSpeed.z * dt;
-        s = mode === 'FOCUS' ? it.baseScale * 0.95 : it.baseScale * 2.1;
+        s = 0.001;
       } else {
+        // TREE 主界面：沿黄金角螺旋环绕在圣诞树周围
         target = it.posTree;
         it.mesh.lookAt(0, it.mesh.position.y, 0);
         it.mesh.rotateY(Math.PI);
         s = it.baseScale;
       }
 
-      const speed = isFocused ? 5.2 : 2.3;
+      const speed = mode === 'MEMORIES' ? 5.6 : 2.6;
       it.mesh.position.lerp(target, 1 - Math.exp(-speed * dt));
-      it.mesh.scale.lerp(_tmpScale.setScalar(s), 1 - Math.exp(-4.5 * dt));
+      it.mesh.scale.lerp(_tmpScale.setScalar(s), 1 - Math.exp(-4.8 * dt));
     });
   }
 }

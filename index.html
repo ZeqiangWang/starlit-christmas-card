@@ -59,20 +59,21 @@
         <h1 id="main-title">Merry Christmas</h1>
         <p id="main-subtitle">写给亲爱的你 · 愿今夜星光落满掌心</p>
         <div class="status-row">
-          <div id="gesture-status" class="status-pill">准备开启星光圣诞树…</div>
-          <button type="button" id="heart-hint" class="heart-hint">💗 比个心 · 解锁隐藏语音</button>
+          <div id="gesture-status" class="status-pill">🎄 星光圣诞树 · 夜莺</div>
+          <div id="music-badge" class="status-pill" title="点击开关背景轻音乐" style="cursor: pointer">♫ 圣诞树 · 夜莺</div>
+          <button type="button" id="heart-hint" class="heart-hint">💗 比心 · 烟花与记忆照片</button>
         </div>
       </header>
 
       <div class="bottom-stack">
         <p id="blessing-line" title="点击切换下一句祝福">愿你所遇皆温柔，所念皆有回响。</p>
         <nav class="dock" aria-label="贺卡互动菜单">
-          <button type="button" id="dock-tree" class="dock-btn active">✊ 合拢</button>
-          <button type="button" id="dock-scatter" class="dock-btn">🖐 散开</button>
-          <button type="button" id="dock-photos" class="dock-btn">🖼️ 照片墙</button>
+          <button type="button" id="dock-tree" class="dock-btn active">🎄 圣诞树</button>
+          <button type="button" id="dock-galaxy" class="dock-btn">✊ 银河系</button>
+          <button type="button" id="dock-memories" class="dock-btn">💗 回忆照片</button>
+          <button type="button" id="dock-photos" class="dock-btn">🖼️ 相册</button>
           <button type="button" id="dock-letter" class="dock-btn">💌 信件</button>
           <button type="button" id="dock-wishes" class="dock-btn">🌠 愿望</button>
-          <button type="button" id="dock-voice" class="dock-btn">💗 语音</button>
           <button type="button" id="dock-camera" class="dock-btn">📷 手势</button>
           <button type="button" id="dock-studio" class="dock-btn">⚙️ 定制</button>
         </nav>
@@ -94,7 +95,7 @@
     <!-- 轻提示 -->
     <div id="toast" role="status" aria-live="polite"></div>
 
-    <!-- 照片聚焦浮层 -->
+    <!-- 记忆照片聚焦浮层 -->
     <div id="photo-focus-card" aria-live="polite">
       <div class="pfc-head">
         <span id="pfc-title">冬日记忆</span>
@@ -103,30 +104,32 @@
       <p id="pfc-note"></p>
       <div class="pfc-actions">
         <button type="button" id="pfc-prev">← 上一张</button>
-        <span id="pfc-index">1 / 6</span>
+        <span id="pfc-index">1 / 10</span>
         <button type="button" id="pfc-next">下一张 →</button>
-        <button type="button" id="pfc-close">收起</button>
+        <button type="button" id="pfc-close">回圣诞树</button>
+      </div>
+      <div style="margin-top: 7px; font-size: 11px; text-align: center; opacity: 0.72">
+        ✌️ 两指张开逐张翻看 · 👋 手掌左滑切换下一张 · ♫ 夜色钢琴曲
       </div>
     </div>
 
     <!-- 欢迎入场层 -->
     <div id="welcome-overlay">
       <div class="welcome-card">
-        <div class="welcome-badge">2026 圣诞手势贺卡</div>
-        <h2>一树星光 · 献给你</h2>
+        <div class="welcome-badge">2026 圣诞手势贺卡 · 三重星光乐章</div>
+        <h2>一树星光 · 银河与你</h2>
         <p id="welcome-sub">
-          对着电脑或手机前置摄像头伸出手，<br />
-          让这棵粒子圣诞树为你散开、合拢、翻看照片，<br />
-          并在你比心时解锁一段悄悄话。
+          主界面是伴着《夜莺》闪烁的粒子圣诞树，<br />
+          对着手机或电脑摄像头伸出手，进入银河与记忆相册吧。
         </p>
         <div class="gesture-guide">
-          <div class="gg-item">🖐 张开五指<span>粒子散开成漫天星云</span></div>
-          <div class="gg-item">✊ 握紧拳头<span>星光重新聚拢成树</span></div>
-          <div class="gg-item">👌 拇指食指捏合<span>随机抓取并放大照片</span></div>
-          <div class="gg-item">💗 单手/双手比心<span>解锁隐藏语音彩蛋</span></div>
+          <div class="gg-item">✊ 握紧拳头<span>幻化璀璨星光银河系 · 《卡农》</span></div>
+          <div class="gg-item">💗 比出爱心<span>盛大烟花 + 记忆照片 · 《夜色钢琴曲》</span></div>
+          <div class="gg-item">✌️ 两指张开<span>一张一张翻看我们的回忆照片</span></div>
+          <div class="gg-item">👋 手掌左滑<span>照片向左滑动切换（🖐 张手回圣诞树《夜莺》）</span></div>
         </div>
         <div class="welcome-actions">
-          <button type="button" id="enter-btn" class="btn-primary">开启摄像头 · 体验手势魔法</button>
+          <button type="button" id="enter-btn" class="btn-primary">开启摄像头 · 体验手势与轻音乐</button>
           <button type="button" id="enter-touch-btn" class="btn-ghost">先用触屏 / 鼠标直接观赏</button>
         </div>
       </div>
@@ -264,18 +267,26 @@
           <div class="studio-actions">
             <button type="button" id="st-apply-btn" class="btn-primary">✨ 立即应用预览</button>
             <label class="btn-ghost" style="cursor: pointer; margin: 0">
-              🖼️ 追加照片
+              🖼️ 追加记忆照片
               <input type="file" id="st-photo-input" accept="image/*" multiple hidden />
             </label>
             <label class="btn-ghost" style="cursor: pointer; margin: 0">
-              ♫ 上传背景音乐
-              <input type="file" id="st-bgm-input" accept="audio/*" hidden />
+              ♫ 替换《夜莺》音频
+              <input type="file" id="st-bgm-nightingale" accept="audio/*" hidden />
+            </label>
+            <label class="btn-ghost" style="cursor: pointer; margin: 0">
+              ♫ 替换《卡农》音频
+              <input type="file" id="st-bgm-canon" accept="audio/*" hidden />
+            </label>
+            <label class="btn-ghost" style="cursor: pointer; margin: 0">
+              ♫ 替换《夜色钢琴曲》
+              <input type="file" id="st-bgm-piano" accept="audio/*" hidden />
             </label>
             <label class="btn-ghost" style="cursor: pointer; margin: 0">
               🎧 上传隐藏语音
               <input type="file" id="st-voice-input" accept="audio/*" hidden />
             </label>
-            <button type="button" id="st-record-btn" class="btn-ghost">🎙 现场录制隐藏语音</button>
+            <button type="button" id="st-record-btn" class="btn-ghost">🎙 现场录制语音</button>
           </div>
 
           <div class="studio-actions" style="border-top: 1px solid var(--border-soft); padding-top: 12px">

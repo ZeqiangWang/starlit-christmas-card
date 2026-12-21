@@ -40,6 +40,7 @@ export class CardUI {
     this.elSubtitle = document.getElementById('main-subtitle');
     this.elBlessing = document.getElementById('blessing-line');
     this.elStatus = document.getElementById('gesture-status');
+    this.elMusicBadge = document.getElementById('music-badge');
     this.elHeartHint = document.getElementById('heart-hint');
     this.elHeartRing = document.getElementById('heart-progress');
     this.elPhotoCard = document.getElementById('photo-focus-card');
@@ -71,6 +72,11 @@ export class CardUI {
 
   setStatus(text) {
     if (this.elStatus) this.elStatus.textContent = text;
+  }
+
+  updateTrackBadge(meta) {
+    if (!this.elMusicBadge || !meta) return;
+    this.elMusicBadge.textContent = `♫ ${meta.sceneLabel}`;
   }
 
   setDiag(text) {
@@ -106,7 +112,7 @@ export class CardUI {
   startBlessingLoop() {
     clearInterval(this.blessingTimer);
     this.blessingTimer = setInterval(() => {
-      if (!STATE.modalOpen && STATE.mode !== 'FOCUS') {
+      if (!STATE.modalOpen && STATE.mode !== 'MEMORIES') {
         this.showBlessing(this.blessingIdx + 1);
       }
     }, 6200);
@@ -335,7 +341,8 @@ export class CardUI {
 
     // 底部交互 Dock
     document.getElementById('dock-tree')?.addEventListener('click', () => this.handlers.setMode('TREE'));
-    document.getElementById('dock-scatter')?.addEventListener('click', () => this.handlers.setMode('SCATTER'));
+    document.getElementById('dock-galaxy')?.addEventListener('click', () => this.handlers.setMode('GALAXY'));
+    document.getElementById('dock-memories')?.addEventListener('click', () => this.handlers.onHeartMemories());
     document.getElementById('dock-photos')?.addEventListener('click', () => this.openModal('modal-photos'));
     document.getElementById('dock-letter')?.addEventListener('click', () => {
       this.renderLetter();
@@ -346,31 +353,26 @@ export class CardUI {
       this.renderWishes();
       this.openModal('modal-wishes');
     });
-    document.getElementById('dock-voice')?.addEventListener('click', () => {
-      if (STATE.heartUnlocked) {
-        this.openModal('modal-secret');
-      } else {
-        this.unlockSecretVoice(false);
-      }
-    });
     document.getElementById('dock-camera')?.addEventListener('click', () => this.handlers.toggleCamera());
     document.getElementById('dock-studio')?.addEventListener('click', () => this.openModal('modal-studio'));
 
-    // 右上角快捷按钮（音乐 & 隐藏UI）
+    // 右上角音乐按钮 & 顶部曲目徽章均可一键切换静音/播放
     const bgmBtn = document.getElementById('btn-bgm');
-    bgmBtn?.addEventListener('click', () => {
+    const toggleMusic = () => {
       const on = audioEngine.toggleBgm();
-      bgmBtn.classList.toggle('active', on);
-      bgmBtn.title = on ? '暂停音乐' : '播放音乐';
-      this.showToast(on ? '音乐已开启' : '音乐已暂停', 1600);
-    });
+      bgmBtn?.classList.toggle('active', on);
+      if (bgmBtn) bgmBtn.title = on ? '暂停音乐' : '播放音乐';
+      this.showToast(on ? '轻音乐已开启' : '轻音乐已暂停', 1600);
+    };
+    bgmBtn?.addEventListener('click', toggleMusic);
+    this.elMusicBadge?.addEventListener('click', toggleMusic);
     document.getElementById('btn-hide')?.addEventListener('click', () => this.toggleUIHidden());
 
     // 点击底部祝福语切换下一句
     this.elBlessing?.addEventListener('click', () => this.showBlessing(this.blessingIdx + 1));
 
-    // 比心提示胶囊点击直接打开语音
-    this.elHeartHint?.addEventListener('click', () => this.unlockSecretVoice(false));
+    // 比心提示胶囊点击直接触发烟花 + 记忆照片画廊
+    this.elHeartHint?.addEventListener('click', () => this.handlers.onHeartMemories());
 
     // 照片聚焦控制
     document.getElementById('pfc-prev')?.addEventListener('click', (e) => {
@@ -383,7 +385,7 @@ export class CardUI {
     });
     document.getElementById('pfc-close')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.handlers.setMode('SCATTER');
+      this.handlers.setMode('TREE');
     });
 
     // 照片墙上传
@@ -487,13 +489,19 @@ export class CardUI {
       if (n) this.showToast(`已添加 ${n} 张照片`);
     });
 
-    // 上传背景音乐 & 隐藏录音
-    document.getElementById('st-bgm-input')?.addEventListener('change', (e) => {
-      const f = e.target.files?.[0];
-      e.target.value = '';
-      if (!f) return;
-      audioEngine.setBgmSrc(URL.createObjectURL(f));
-      this.showToast(`已设置背景音乐：${f.name}`);
+    // 分别上传三首场景轻音乐（夜莺 / 卡农 / 夜色钢琴曲）与隐藏语音
+    [
+      ['st-bgm-nightingale', 'nightingale', '《夜莺》'],
+      ['st-bgm-canon', 'canon', '《卡农》'],
+      ['st-bgm-piano', 'nightPiano', '《夜色钢琴曲》'],
+    ].forEach(([elId, trackId, label]) => {
+      document.getElementById(elId)?.addEventListener('change', (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (!f) return;
+        audioEngine.setTrackSrc(trackId, URL.createObjectURL(f));
+        this.showToast(`已替换${label}音频：${f.name}`);
+      });
     });
     document.getElementById('st-voice-input')?.addEventListener('change', (e) => {
       const f = e.target.files?.[0];

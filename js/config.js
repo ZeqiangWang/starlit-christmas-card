@@ -176,9 +176,11 @@ export const SCENE_CONFIG = {
 };
 
 export const STATE = {
-  mode: 'TREE', // 'TREE' | 'SCATTER' | 'FOCUS'
+  mode: 'TREE', // 'TREE' | 'GALAXY' | 'MEMORIES'
   focusTarget: null,
-  photoIndex: -1,
+  photoIndex: 0,
+  photoSlideVelocity: 0,
+  activeTrack: 'nightingale', // 'nightingale' | 'canon' | 'nightPiano'
   hand: {
     detected: false,
     x: 0,
@@ -201,8 +203,10 @@ export const STATE = {
 
 export const GESTURE_LABELS = {
   NONE: '伸出手掌试试',
-  OPEN: '🖐 张手 · 粒子散开',
-  FIST: '✊ 握拳 · 树合拢',
-  PINCH: '👌 捏合 · 放大照片',
-  HEART: '💗 比心 · 解锁隐藏语音',
+  OPEN: '🖐 张开手掌 · 回到星光圣诞树（夜莺）',
+  FIST: '✊ 握拳 · 幻化星光银河系（卡农）',
+  HEART: '💗 比心 · 烟花与记忆照片（夜色钢琴曲）',
+  VICTORY: '✌️ 两指张开 · 逐张翻看回忆照片',
+  SWIPE_LEFT: '👋 手掌左滑 · 切换下一张照片',
+  SWIPE_RIGHT: '👋 手掌右滑 · 返回上一张照片',
 };

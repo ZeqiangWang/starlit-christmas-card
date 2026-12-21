@@ -1,8 +1,12 @@
 /**
  * 圣诞手势贺卡主入口：
- * - 组装 Three.js 场景、PMREM 环境反射、UnrealBloomPass 辉光与 ACES 色调映射
- * - 连接 OrbitControls（鼠标/触屏兜底）、射线点击放大照片、MediaPipe 跨端手势与 UI
- * - 自适应桌面与手机竖屏取景（fitCamera）
+ * 三大浪漫互动场景 + 自动场景配乐：
+ *   1. 主界面（TREE）    ：星光粒子圣诞树         → 背景轻音乐《夜莺》
+ *   2. ✊ 握拳（GALAXY）  ：璀璨 3D 旋涡星光银河系 → 背景轻音乐《卡农》
+ *   3. 💗 比心（MEMORIES）：盛大烟花 + 很多记忆照片 → 背景轻音乐《夜色钢琴曲》
+ *      - ✌️ 两指张开：一张一张翻看回忆照片
+ *      - 👋 手掌左滑：照片向左滑切下一张（右滑切上一张，触屏同样支持左右滑动）
+ *      - 🖐 张手静止：回到主界面星光圣诞树（《夜莺》）
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -18,7 +22,7 @@ import { ChristmasTreeScene } from './tree.js';
 import { PhotoWall } from './photos.js';
 import { FireworksOverlay } from './fireworks.js';
 import { GestureController } from './gestures.js';
-import { audioEngine } from './audio.js';
+import { audioEngine, TRACK_META } from './audio.js';
 import { CardUI } from './ui.js';
 
 const DEMO_MODE = new URLSearchParams(location.search).has('demo');
@@ -28,7 +32,7 @@ let treeScene, photoWall, fireworks, gestures, ui;
 const clock = new THREE.Clock();
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
-let pointerDownPos = { x: 0, y: 0 };
+let pointerDownPos = { x: 0, y: 0, t: 0 };
 
 function fitCamera() {
   const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
@@ -43,54 +47,100 @@ function fitCamera() {
   camera.position.z = dist;
 }
 
-function setMode(nextMode) {
-  const prev = STATE.mode;
-  if (prev === nextMode) return;
+function getTrackForMode(mode) {
+  if (mode === 'GALAXY') return 'canon';
+  if (mode === 'MEMORIES') return 'nightPiano';
+  return 'nightingale';
+}
 
-  if (nextMode === 'SCATTER') {
+function setMode(nextMode, opts = {}) {
+  const prev = STATE.mode;
+  const changed = prev !== nextMode;
+
+  STATE.mode = nextMode;
+  const nextTrack = getTrackForMode(nextMode);
+  STATE.activeTrack = nextTrack;
+  audioEngine.switchTrack(nextTrack);
+
+  if (nextMode === 'TREE') {
+    STATE.focusTarget = null;
+    ui.hidePhotoFocus();
+    if (changed) audioEngine.playSparkle('tree');
+    if (!STATE.cameraActive) {
+      ui.setStatus('🎄 星光圣诞树 · 背景轻音乐《夜莺》');
+    }
+  } else if (nextMode === 'GALAXY') {
     STATE.hasExpandedOnce = true;
     STATE.focusTarget = null;
     ui.hidePhotoFocus();
-    audioEngine.playSparkle('scatter');
-  } else if (nextMode === 'TREE') {
-    STATE.focusTarget = null;
-    ui.hidePhotoFocus();
-    audioEngine.playSparkle('tree');
-    if (prev === 'SCATTER' && STATE.hasExpandedOnce) {
-      fireworks.triggerCelebration();
+    if (changed) {
+      audioEngine.playSparkle('galaxy');
+      ui.showToast('🌌 握拳幻化银河系 · 轻音乐《卡农》', 2800);
+    }
+    if (!STATE.cameraActive) {
+      ui.setStatus('🌌 星光银河系 · 背景轻音乐《卡农》');
+    }
+  } else if (nextMode === 'MEMORIES') {
+    STATE.hasExpandedOnce = true;
+    const total = photoWall.items.length;
+    if (total > 0) {
+      const idx = typeof opts.index === 'number'
+        ? ((opts.index % total) + total) % total
+        : ((Math.max(0, STATE.photoIndex) % total) + total) % total;
+      STATE.photoIndex = idx;
+      STATE.focusTarget = photoWall.items[idx].mesh;
+      ui.showPhotoFocus(photoWall.items[idx].meta, idx, total);
+    }
+    if (opts.fireworks || changed) {
+      fireworks.spawnHeartBurst();
+      setTimeout(() => fireworks.triggerCelebration(), 380);
+      STATE.heartPulse = 1.0;
+      audioEngine.playSparkle('heart');
+      if (opts.viaHeart) {
+        ui.showToast('💗 烟花绽放 · 记忆照片画廊 · 《夜色钢琴曲》', 3200);
+      }
+    }
+    if (!STATE.cameraActive) {
+      ui.setStatus('💗 记忆照片 · ✌️两指翻看 / 👋左滑切图 · 《夜色钢琴曲》');
     }
   }
-  STATE.mode = nextMode;
+
   updateDockActive();
-  if (!STATE.cameraActive) {
-    ui.setStatus(
-      nextMode === 'TREE'
-        ? '树已合拢 · 拖拽旋转或张开手掌散开'
-        : nextMode === 'SCATTER'
-          ? '星云散开 · 点选照片放大查看'
-          : '正在放大照片'
-    );
+}
+
+function focusPhoto(index, slideDir = 0) {
+  if (!photoWall.items.length) {
+    ui.showToast('还没有可展示的记忆照片');
+    return;
+  }
+  const total = photoWall.items.length;
+  const safe = ((index % total) + total) % total;
+  STATE.photoIndex = safe;
+  if (slideDir !== 0) {
+    photoWall.triggerSlide(slideDir);
+    audioEngine.playSparkle('swipe');
+  }
+  if (STATE.mode !== 'MEMORIES') {
+    setMode('MEMORIES', { index: safe, fireworks: true });
+  } else {
+    const entry = photoWall.items[safe];
+    STATE.focusTarget = entry.mesh;
+    ui.showPhotoFocus(entry.meta, safe, total);
+    updateDockActive();
   }
 }
 
-function focusPhoto(index) {
-  if (!photoWall.items.length) {
-    ui.showToast('还没有可放大的照片');
-    return;
-  }
-  const safe = ((index % photoWall.items.length) + photoWall.items.length) % photoWall.items.length;
-  STATE.photoIndex = safe;
-  STATE.mode = 'FOCUS';
-  const entry = photoWall.items[safe];
-  STATE.focusTarget = entry.mesh;
-  ui.showPhotoFocus(entry.meta, safe, photoWall.items.length);
-  updateDockActive();
-  audioEngine.playSparkle('scatter');
+function stepPhoto(dir, toastMsg = '') {
+  if (!photoWall.items.length) return;
+  const base = STATE.mode === 'MEMORIES' ? STATE.photoIndex : -1;
+  focusPhoto(base + dir, dir);
+  if (toastMsg) ui.showToast(toastMsg, 1400);
 }
 
 function updateDockActive() {
   document.getElementById('dock-tree')?.classList.toggle('active', STATE.mode === 'TREE');
-  document.getElementById('dock-scatter')?.classList.toggle('active', STATE.mode === 'SCATTER');
+  document.getElementById('dock-galaxy')?.classList.toggle('active', STATE.mode === 'GALAXY');
+  document.getElementById('dock-memories')?.classList.toggle('active', STATE.mode === 'MEMORIES');
 }
 
 async function init() {
@@ -123,12 +173,10 @@ async function init() {
   renderer.toneMappingExposure = 1.08;
   container.appendChild(renderer.domElement);
 
-  // 环境反射贴图，让金属挂饰与金色相框有细腻光泽
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  // 基础光源（照顾照片金框与金属挂饰）
   scene.add(new THREE.AmbientLight(0xffffff, 1.1));
   const keyWarm = new THREE.SpotLight(0xffd2a8, 920);
   keyWarm.position.set(26, 34, 38);
@@ -143,7 +191,6 @@ async function init() {
   mainGroup.position.y = -3.4;
   scene.add(mainGroup);
 
-  // 后期辉光（Bloom）：适中阈值避免拍立得相纸过曝发白，保留星光与横向光晕通透感
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(
@@ -155,7 +202,6 @@ async function init() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  // 鼠标 / 触屏轨道控制（无摄像头时的流畅交互兜底）
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
@@ -167,7 +213,6 @@ async function init() {
   controls.addEventListener('end', () => (STATE.userDragging = false));
   controls.update();
 
-  // 3D 核心组件
   treeScene = new ChristmasTreeScene(scene, mainGroup, STATE.activeTheme);
   photoWall = new PhotoWall(mainGroup);
   fireworks = new FireworksOverlay(document.getElementById('fireworks-canvas'), STATE.activeTheme);
@@ -178,19 +223,19 @@ async function init() {
   ui = new CardUI(CARD_CONFIG, {
     onEnter: async (withCamera) => {
       STATE.interactionEnabled = true;
-      audioEngine.startBgm();
+      audioEngine.startBgm('nightingale');
       document.getElementById('btn-bgm')?.classList.add('active');
       if (withCamera) {
         const ok = await gestures.start();
         document.getElementById('dock-camera')?.classList.toggle('active', ok);
       } else {
-        ui.setStatus('触屏/鼠标模式 · 点按按钮或画面体验');
+        ui.setStatus('🎄 星光圣诞树 · 正在播放《夜莺》 · 点击下方按钮切换银河与回忆');
       }
       setTimeout(() => fireworks.triggerCelebration(), 350);
     },
     setMode,
     focusPhoto,
-    stepPhoto: (dir) => focusPhoto(STATE.photoIndex + dir),
+    stepPhoto,
     uploadPhotos: (files) => photoWall.addUploadedFiles(files),
     reloadPhotos: (list) => photoWall.loadFromConfig(list),
     getPhotos: () => photoWall.items,
@@ -198,9 +243,9 @@ async function init() {
       treeScene.launchWishStar();
       fireworks.spawnWillow(window.innerWidth * 0.5, window.innerHeight * 0.25, 42);
     },
-    onHeartUnlock: () => {
-      fireworks.spawnHeartBurst();
-      audioEngine.playSparkle('heart');
+    onHeartMemories: () => {
+      STATE.heartUnlocked = true;
+      setMode('MEMORIES', { index: Math.max(0, STATE.photoIndex), fireworks: true, viaHeart: true });
     },
     setTheme: (id) => {
       STATE.activeTheme = id;
@@ -214,34 +259,61 @@ async function init() {
     },
   });
 
+  // 同步当前播放曲目徽章
+  audioEngine.onTrackChange = (meta) => {
+    ui.updateTrackBadge(meta);
+  };
+  ui.updateTrackBadge(TRACK_META.nightingale);
+
   // 跨端手势控制器
   gestures = new GestureController({
     onStatus: (msg) => ui.setStatus(msg),
     onDiag: (txt) => ui.setDiag(txt),
     onAction: (action) => {
-      if (action === 'OPEN') {
-        setMode('SCATTER');
-        ui.setStatus(GESTURE_LABELS.OPEN);
-      } else if (action === 'FIST') {
-        setMode('TREE');
+      if (action === 'FIST') {
+        setMode('GALAXY');
         ui.setStatus(GESTURE_LABELS.FIST);
-      } else if (action === 'PINCH') {
-        focusPhoto(STATE.photoIndex + 1);
-        ui.setStatus(GESTURE_LABELS.PINCH);
       } else if (action === 'HEART') {
-        ui.unlockSecretVoice(true);
+        STATE.heartUnlocked = true;
+        setMode('MEMORIES', { index: 0, fireworks: true, viaHeart: true });
         ui.setStatus(GESTURE_LABELS.HEART);
+      } else if (action === 'VICTORY') {
+        stepPhoto(1, '✌️ 两指翻看下一张回忆');
+        ui.setStatus(GESTURE_LABELS.VICTORY);
+      } else if (action === 'SWIPE_LEFT') {
+        stepPhoto(1, '← 手掌左滑 · 下一张记忆照片');
+        ui.setStatus(GESTURE_LABELS.SWIPE_LEFT);
+      } else if (action === 'SWIPE_RIGHT') {
+        stepPhoto(-1, '→ 手掌右滑 · 上一张记忆照片');
+        ui.setStatus(GESTURE_LABELS.SWIPE_RIGHT);
+      } else if (action === 'OPEN') {
+        if (STATE.mode !== 'TREE') {
+          setMode('TREE');
+          ui.showToast('🎄 张开手掌 · 回到星光圣诞树（夜莺）', 2200);
+        }
+        ui.setStatus(GESTURE_LABELS.OPEN);
       }
     },
   });
 
-  // 画布轻点交互（区别于拖拽旋转）
+  // 画布交互：支持触屏/鼠标左滑右滑切记忆照片 + 轻点照片放大
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    pointerDownPos = { x: e.clientX, y: e.clientY };
+    pointerDownPos = { x: e.clientX, y: e.clientY, t: performance.now() };
   });
   renderer.domElement.addEventListener('pointerup', (e) => {
     if (!STATE.interactionEnabled || STATE.modalOpen) return;
-    if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 8) return;
+    const dx = e.clientX - pointerDownPos.x;
+    const dy = e.clientY - pointerDownPos.y;
+    const dt = performance.now() - pointerDownPos.t;
+
+    // 回忆照片模式下，触屏/鼠标快速左滑/右滑直接翻照片！
+    if (STATE.mode === 'MEMORIES' && dt < 550 && Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) stepPhoto(1, '← 左滑 · 下一张记忆照片');
+      else stepPhoto(-1, '→ 右滑 · 上一张记忆照片');
+      return;
+    }
+
+    if (Math.hypot(dx, dy) > 8) return;
 
     if (STATE.uiHidden) {
       ui.toggleUIHidden(false);
@@ -258,14 +330,17 @@ async function init() {
       while (obj.parent && obj.parent !== photoWall.group) obj = obj.parent;
       const idx = photoWall.items.findIndex((it) => it.mesh === obj);
       if (idx >= 0) {
-        if (STATE.mode === 'FOCUS' && STATE.photoIndex === idx) setMode('SCATTER');
-        else focusPhoto(idx);
+        if (STATE.mode === 'MEMORIES' && STATE.photoIndex === idx) {
+          stepPhoto(1);
+        } else {
+          focusPhoto(idx, 1);
+        }
         return;
       }
     }
 
-    if (STATE.mode === 'FOCUS') setMode('SCATTER');
-    else if (STATE.mode === 'TREE') setMode('SCATTER');
+    if (STATE.mode === 'TREE') setMode('GALAXY');
+    else if (STATE.mode === 'GALAXY') setMode('MEMORIES', { index: 0, fireworks: true, viaHeart: true });
     else setMode('TREE');
   });
 
@@ -277,14 +352,20 @@ async function init() {
     else if (k === 'd') document.body.classList.toggle('show-diag');
     else if (k === 'escape') {
       if (STATE.modalOpen) ui.closeAllModals();
-      else if (STATE.mode === 'FOCUS') setMode('SCATTER');
-    } else if (k === ' ' && !STATE.modalOpen) {
-      e.preventDefault();
-      setMode(STATE.mode === 'TREE' ? 'SCATTER' : 'TREE');
-    } else if (k === 'arrowright' && STATE.mode === 'FOCUS') {
-      focusPhoto(STATE.photoIndex + 1);
-    } else if (k === 'arrowleft' && STATE.mode === 'FOCUS') {
-      focusPhoto(STATE.photoIndex - 1);
+      else if (STATE.mode !== 'TREE') setMode('TREE');
+    } else if (k === '1') setMode('TREE');
+    else if (k === '2') setMode('GALAXY');
+    else if (k === '3') setMode('MEMORIES', { index: 0, fireworks: true, viaHeart: true });
+    else if (k === 'arrowright' || k === ' ') {
+      if (STATE.mode === 'MEMORIES') {
+        e.preventDefault();
+        stepPhoto(1);
+      } else if (k === ' ') {
+        e.preventDefault();
+        setMode(STATE.mode === 'TREE' ? 'GALAXY' : 'TREE');
+      }
+    } else if (k === 'arrowleft' && STATE.mode === 'MEMORIES') {
+      stepPhoto(-1);
     }
   });
 
@@ -298,11 +379,13 @@ async function init() {
     fireworks.resize();
   });
 
-  // ?demo=1 直接跳过欢迎页便于快速预览
+  const urlMode = new URLSearchParams(location.search).get('mode');
   if (DEMO_MODE) {
     document.getElementById('welcome-overlay')?.classList.add('hidden');
     STATE.interactionEnabled = true;
-    ui.setStatus('预览模式 · 点击屏幕或下方按钮体验');
+    if (urlMode === 'galaxy') setMode('GALAXY');
+    else if (urlMode === 'memories') setMode('MEMORIES', { index: 0, fireworks: true });
+    else ui.setStatus('预览模式 · 🎄圣诞树(夜莺) / ✊银河系(卡农) / 💗烟花回忆(夜色钢琴曲)');
   }
 
   updateDockActive();
@@ -314,14 +397,18 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
-  // 视角旋转：散开且检测到手时跟随手掌；否则缓慢浪漫自转
-  if (STATE.mode === 'SCATTER' && STATE.hand.detected && !STATE.userDragging) {
-    const tx = STATE.hand.y * Math.PI * 0.22;
-    const ty = STATE.hand.x * Math.PI * 0.9;
-    STATE.rotation.x += (tx - STATE.rotation.x) * Math.min(1, 3.2 * dt);
-    STATE.rotation.y += (ty - STATE.rotation.y) * Math.min(1, 3.2 * dt);
-  } else if (!STATE.userDragging && STATE.mode !== 'FOCUS') {
-    STATE.rotation.y += (STATE.mode === 'TREE' ? 0.24 : 0.09) * dt;
+  // 视角旋转：银河系时可跟随手掌轻倾观赏；回忆画廊时摆正居中；圣诞树时优雅自转
+  if (STATE.mode === 'GALAXY' && STATE.hand.detected && !STATE.userDragging) {
+    const tx = STATE.hand.y * Math.PI * 0.2;
+    const ty = STATE.hand.x * Math.PI * 0.65;
+    STATE.rotation.x += (tx - STATE.rotation.x) * Math.min(1, 2.8 * dt);
+    STATE.rotation.y += (ty - STATE.rotation.y) * Math.min(1, 2.8 * dt);
+  } else if (STATE.mode === 'MEMORIES' && !STATE.userDragging) {
+    // 回忆画廊模式保持缓慢轻柔背景星海流转，照片始终面向镜头
+    STATE.rotation.y += 0.04 * dt;
+    STATE.rotation.x *= 1 - Math.min(1, 3.0 * dt);
+  } else if (!STATE.userDragging) {
+    STATE.rotation.y += (STATE.mode === 'TREE' ? 0.24 : 0.14) * dt;
     STATE.rotation.x *= 1 - Math.min(1, 2.2 * dt);
   }
   mainGroup.rotation.x = STATE.rotation.x;
@@ -329,7 +416,7 @@ function animate() {
 
   controls.update();
   treeScene.update(dt, elapsed, STATE, camera);
-  photoWall.update(dt, STATE.mode, STATE.focusTarget, camera);
+  photoWall.update(dt, STATE.mode, STATE.photoIndex, camera, elapsed);
   ui.updateHeartProgress(STATE.hand.heartProgress);
   fireworks.updateAndDraw();
 

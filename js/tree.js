@@ -31,48 +31,78 @@ const HEART_TEX = makeHeartGlowTexture(256);
 const TREE_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uMorph;
+  uniform float uGalaxy;
   uniform float uHeartPulse;
   uniform float uSizeScale;
   uniform float uPixelRatio;
 
   attribute vec3 aPosScatter;
+  attribute vec3 aPosGalaxy;
   attribute vec3 aColor;
+  attribute vec3 aGalaxyColor;
   attribute float aSize;
   attribute float aPhase;
   attribute float aDelay;
+  attribute float aGalaxyRadius;
 
   varying vec3 vColor;
   varying float vTw;
   varying float vHeart;
+  varying float vGalaxy;
 
   void main() {
     float m = smoothstep(aDelay, aDelay + 0.42, uMorph);
-    vec3 p = mix(position, aPosScatter, m);
+    float g = smoothstep(aDelay * 0.65, aDelay * 0.65 + 0.48, uGalaxy);
 
-    // 柔和漂浮感：散开时舒展，聚拢时微颤呼吸
-    float dAmt = 0.05 + m * 1.05;
+    // 银河系自转：内圈快、外圈慢，形成真实的旋涡星系流动感
+    vec3 gPos = aPosGalaxy;
+    if (g > 0.001) {
+      float spinSpeed = 0.24 / (0.45 + aGalaxyRadius * 0.075);
+      float ang = uTime * spinSpeed;
+      float ca = cos(ang);
+      float sa = sin(ang);
+      // 在星系盘面内绕 Y 轴旋转，再倾角抬起展现 3D 旋臂全貌
+      vec2 rxz = vec2(gPos.x * ca - gPos.z * sa, gPos.x * sa + gPos.z * ca);
+      gPos.x = rxz.x;
+      gPos.z = rxz.y;
+      // 倾斜 28 度（绕 X 轴）+ 微微滚转 10 度（绕 Z 轴）
+      float tilt = 0.49;
+      float ct = cos(tilt);
+      float st = sin(tilt);
+      float gy = gPos.y * ct - gPos.z * st;
+      float gz = gPos.y * st + gPos.z * ct;
+      gPos.y = gy + 2.2;
+      gPos.z = gz;
+    }
+
+    vec3 treeOrScatter = mix(position, aPosScatter, m);
+    vec3 p = mix(treeOrScatter, gPos, g);
+
+    // 柔和漂浮感
+    float dAmt = (0.05 + m * 0.95) * (1.0 - g * 0.82) + g * 0.08;
     p.x += sin(uTime * 0.56 + aPhase * 6.2831) * dAmt;
     p.y += cos(uTime * 0.48 + aPhase * 5.1131) * dAmt * 0.85;
     p.z += sin(uTime * 0.43 + aPhase * 4.2713) * dAmt;
 
-    // 比心解锁时，从树心向外柔和扩张的心跳脉冲
+    // 比心解锁时，从中心向外柔和扩张的心跳脉冲
     if (uHeartPulse > 0.001) {
       float wave = sin(uTime * 7.5 - length(p) * 0.35) * 0.5 + 0.5;
       p *= 1.0 + uHeartPulse * 0.045 * wave;
     }
 
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    float tw = 0.5 + 0.5 * sin(uTime * 2.35 + aPhase * 12.566);
-    tw = pow(tw, 1.9);
-    vTw = 0.18 + tw * 0.82;
+    float tw = 0.5 + 0.5 * sin(uTime * (2.35 + g * 1.1) + aPhase * 12.566);
+    tw = pow(tw, 1.8);
+    vTw = 0.22 + tw * 0.78;
     vHeart = uHeartPulse;
+    vGalaxy = g;
 
     float ptSize = aSize * uSizeScale * uPixelRatio * (74.0 / max(-mv.z, 0.001));
-    ptSize *= (0.82 + 0.36 * tw) * (1.0 + m * 0.44 + uHeartPulse * 0.25);
-    gl_PointSize = min(ptSize, 42.0);
+    ptSize *= (0.84 + 0.36 * tw) * (1.0 + m * 0.35 + g * 0.38 + uHeartPulse * 0.25);
+    gl_PointSize = min(ptSize, 44.0);
     gl_Position = projectionMatrix * mv;
 
-    vColor = aColor;
+    vColor = mix(aColor, aGalaxyColor, g);
   }
 `;
 
@@ -81,25 +111,26 @@ const TREE_FRAG = /* glsl */ `
   varying vec3 vColor;
   varying float vTw;
   varying float vHeart;
+  varying float vGalaxy;
 
   void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
     float r = length(uv) * 2.0;
     if (r > 1.0) discard;
 
-    float core = pow(1.0 - r, 2.55);
+    float core = pow(1.0 - r, 2.5);
 
-    // 十字星芒 + 轻微横向辉光
-    float rayX = max(0.0, 1.0 - abs(uv.y) * 24.0) * max(0.0, 1.0 - abs(uv.x) * 1.9);
-    float rayY = max(0.0, 1.0 - abs(uv.x) * 26.0) * max(0.0, 1.0 - abs(uv.y) * 2.4);
-    float rays = rayX * 0.52 + rayY * 0.38;
+    // 十字星芒 + 轻微横向辉光（银河模式下星芒更璀璨）
+    float rayX = max(0.0, 1.0 - abs(uv.y) * 24.0) * max(0.0, 1.0 - abs(uv.x) * 1.85);
+    float rayY = max(0.0, 1.0 - abs(uv.x) * 26.0) * max(0.0, 1.0 - abs(uv.y) * 2.3);
+    float rays = rayX * (0.52 + vGalaxy * 0.24) + rayY * (0.38 + vGalaxy * 0.20);
 
-    float a = clamp((core + rays * 0.58) * vTw, 0.0, 1.0);
+    float a = clamp((core + rays * 0.60) * vTw, 0.0, 1.0);
     if (a < 0.004) discard;
 
     vec3 baseCol = mix(vColor, vec3(1.0, 0.52, 0.72), vHeart * 0.42);
-    vec3 col = mix(baseCol, vec3(1.0), pow(core, 3.8) * 0.58);
-    gl_FragColor = vec4(col * (0.58 + core * 0.92 + vHeart * 0.25), a * 0.22 * uAlpha);
+    vec3 col = mix(baseCol, vec3(1.0), pow(core, 3.6) * (0.58 + vGalaxy * 0.14));
+    gl_FragColor = vec4(col * (0.60 + core * 0.96 + vHeart * 0.25 + vGalaxy * 0.18), a * (0.22 + vGalaxy * 0.05) * uAlpha);
   }
 `;
 
@@ -112,6 +143,7 @@ export class ChristmasTreeScene {
     this.uniforms = {
       uTime: { value: 0 },
       uMorph: { value: 0 },
+      uGalaxy: { value: 0 },
       uHeartPulse: { value: 0 },
       uAlpha: { value: 1 },
       uSizeScale: { value: 1 },
@@ -289,11 +321,26 @@ export class ChristmasTreeScene {
 
     const pos = new Float32Array(count * 3);
     const sca = new Float32Array(count * 3);
+    const gal = new Float32Array(count * 3);
+    const gRad = new Float32Array(count);
     const col = new Float32Array(count * 3);
+    const gCol = new Float32Array(count * 3);
     const siz = new Float32Array(count);
     const pha = new Float32Array(count);
     const dly = new Float32Array(count);
     this.nearSurfaceFlags = new Uint8Array(count);
+
+    // 银河系浪漫星光色板：炽白银核 → 香槟暖金 → 浅粉星云 → 冰蓝/紫罗兰旋臂
+    const galCore = new THREE.Color(0xfff6dc);
+    const galInner = new THREE.Color(0xffc996);
+    const galRose = new THREE.Color(0xff98c8);
+    const galCyan = new THREE.Color(0x88d4ff);
+    const galViolet = new THREE.Color(0x8c7bff);
+    const galStarWhite = new THREE.Color(0xffffff);
+    const tmpGal = new THREE.Color();
+
+    const GALAXY_ARMS = 4;
+    const GALAXY_RADIUS = 25.5;
 
     for (let i = 0; i < count; i++) {
       const t = Math.pow(Math.random(), 1.2);
@@ -318,13 +365,65 @@ export class ChristmasTreeScene {
       pos[i * 3 + 1] = y - frond * 0.6 + (Math.random() - 0.5) * 0.22;
       pos[i * 3 + 2] = Math.sin(a) * r;
 
-      // 散开星云球壳（张手时如银河散开）
-      const rr = 7.5 + Math.pow(Math.random(), 1.48) * 22;
+      // 散开星云球壳（回忆照片背景星海）
+      const rr = 8.5 + Math.pow(Math.random(), 1.48) * 23;
       const th = Math.random() * Math.PI * 2;
       const ph = Math.acos(2 * Math.random() - 1);
       sca[i * 3] = rr * Math.sin(ph) * Math.cos(th);
       sca[i * 3 + 1] = rr * Math.cos(ph) * 0.74 + 1.8;
       sca[i * 3 + 2] = rr * Math.sin(ph) * Math.sin(th);
+
+      // ★ 璀璨 3D 旋涡银河系（4 条主旋臂 + 明亮银核 + 立体星光晕）
+      const isHaloStar = Math.random() < 0.14;
+      let gx, gy, gz, grNorm;
+      if (isHaloStar) {
+        // 环绕银河的外围闪烁星光
+        const hr = 4 + Math.pow(Math.random(), 0.72) * 27;
+        const hth = Math.random() * Math.PI * 2;
+        const hph = Math.acos(2 * Math.random() - 1);
+        gx = hr * Math.sin(hph) * Math.cos(hth);
+        gy = hr * Math.cos(hph) * 0.42;
+        gz = hr * Math.sin(hph) * Math.sin(hth);
+        grNorm = Math.min(1, hr / GALAXY_RADIUS);
+        gRad[i] = hr;
+      } else {
+        const armIdx = i % GALAXY_ARMS;
+        const radius = Math.pow(Math.random(), 1.62) * GALAXY_RADIUS;
+        grNorm = radius / GALAXY_RADIUS;
+        const branchAngle = (armIdx / GALAXY_ARMS) * Math.PI * 2;
+        const spinAngle = radius * 0.235;
+        const spread = (0.28 + grNorm * 1.45) * (Math.pow(Math.random(), 2.2) * (Math.random() < 0.5 ? 1 : -1));
+        const angle = branchAngle + spinAngle + spread * 0.42;
+        const radialJitter = (Math.random() - 0.5) * (0.45 + grNorm * 2.8);
+        const finalR = Math.max(0.12, radius + radialJitter);
+        // 银核呈柔和椭圆隆起，外臂轻薄飘逸
+        const diskThick = (1.9 * Math.exp(-grNorm * 3.8) + 0.35 + grNorm * 0.45);
+        gx = Math.cos(angle) * finalR;
+        gy = (Math.random() - 0.5) * 2.0 * diskThick * Math.pow(Math.random(), 1.3);
+        gz = Math.sin(angle) * finalR;
+        gRad[i] = finalR;
+      }
+      gal[i * 3] = gx;
+      gal[i * 3 + 1] = gy;
+      gal[i * 3 + 2] = gz;
+
+      // 银河渐变着色
+      if (Math.random() < 0.035) {
+        tmpGal.copy(galStarWhite);
+      } else if (grNorm < 0.16) {
+        tmpGal.copy(galCore).lerp(galInner, grNorm / 0.16);
+      } else if (grNorm < 0.52) {
+        const u = (grNorm - 0.16) / 0.36;
+        const midTone = (i % 3 === 0) ? galRose : galCyan;
+        tmpGal.copy(galInner).lerp(midTone, u);
+      } else {
+        const u = Math.min(1, (grNorm - 0.52) / 0.48);
+        const outerA = (i % 2 === 0) ? galCyan : galRose;
+        tmpGal.copy(outerA).lerp(galViolet, u);
+      }
+      gCol[i * 3] = tmpGal.r;
+      gCol[i * 3 + 1] = tmpGal.g;
+      gCol[i * 3 + 2] = tmpGal.b;
 
       let s = nearSurface ? 2.0 + Math.random() * 2.0 : 1.0 + Math.random() * 0.95;
       let c;
@@ -350,11 +449,14 @@ export class ChristmasTreeScene {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('aPosScatter', new THREE.BufferAttribute(sca, 3));
+    geo.setAttribute('aPosGalaxy', new THREE.BufferAttribute(gal, 3));
+    geo.setAttribute('aGalaxyRadius', new THREE.BufferAttribute(gRad, 1));
     geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aGalaxyColor', new THREE.BufferAttribute(gCol, 3));
     geo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
     geo.setAttribute('aPhase', new THREE.BufferAttribute(pha, 1));
     geo.setAttribute('aDelay', new THREE.BufferAttribute(dly, 1));
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 65);
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 70);
     this.treeGeo = geo;
 
     const mat = new THREE.ShaderMaterial({
@@ -751,20 +853,29 @@ export class ChristmasTreeScene {
   update(dt, elapsed, state, camera) {
     this.uniforms.uTime.value = elapsed;
 
-    // TREE 合拢 (0) ↔ SCATTER/FOCUS 散开 (1)
-    const targetMorph = state.mode === 'TREE' ? 0 : 1;
-    this.uniforms.uMorph.value += (targetMorph - this.uniforms.uMorph.value) * Math.min(1, 2.0 * dt);
-    const k = this.uniforms.uMorph.value;
-    const solid = 1 - k;
+    // TREE (morph=0, galaxy=0) ↔ GALAXY (galaxy=1) ↔ MEMORIES (morph=1, galaxy=0)
+    const targetMorph = state.mode === 'MEMORIES' ? 1 : 0;
+    const targetGalaxy = state.mode === 'GALAXY' ? 1 : 0;
+    this.uniforms.uMorph.value += (targetMorph - this.uniforms.uMorph.value) * Math.min(1, 2.1 * dt);
+    this.uniforms.uGalaxy.value += (targetGalaxy - this.uniforms.uGalaxy.value) * Math.min(1, 1.85 * dt);
+
+    const k = Math.max(this.uniforms.uMorph.value, this.uniforms.uGalaxy.value);
+    const g = this.uniforms.uGalaxy.value;
+    const solid = Math.max(0, 1 - k);
 
     // 柔和衰减比心脉冲
     if (state.heartPulse > 0) {
       state.heartPulse = Math.max(0, state.heartPulse - dt * 0.42);
     }
     this.uniforms.uHeartPulse.value = state.heartPulse;
-    this.uniforms.uAlpha.value = (state.mode === 'FOCUS' ? 0.58 : 1.0) * (1 - 0.06 * k);
+    this.uniforms.uAlpha.value = (state.mode === 'MEMORIES' ? 0.58 : 1.0) * (1 - 0.05 * this.uniforms.uMorph.value);
 
-    // 螺旋光带随散开态渐隐，并让灯珠沿螺旋缓缓向上流转
+    // 地面光池在银河系模式下淡出，营造深空悬浮感
+    this.groundObjs.forEach((mesh, idx) => {
+      mesh.material.opacity = (idx === 0 ? 0.28 : 0.14) * Math.max(0.12, 1 - g * 0.88);
+    });
+
+    // 螺旋光带随散开/银河态渐隐，并让灯珠沿螺旋缓缓向上流转
     if (this.ribbonTube) this.ribbonTube.material.opacity = (0.28 + state.heartPulse * 0.2) * solid;
     if (this.ribbonTube2) this.ribbonTube2.material.opacity = 0.16 * solid;
     if (this.ribbonDots && this.ribbonCurve) {
@@ -780,12 +891,25 @@ export class ChristmasTreeScene {
       this.ribbonDots.geometry.attributes.position.needsUpdate = true;
     }
 
-    if (this.innerGlow1) this.innerGlow1.material.opacity = (0.11 + state.heartPulse * 0.14) * solid;
-    if (this.innerGlow2) this.innerGlow2.material.opacity = (0.08 + state.heartPulse * 0.10) * solid;
+    // 内光与横向光晕：树态做树心辉光，银河态化作炽热银核光晕 + 宇宙横向光带
+    if (this.innerGlow1) {
+      this.innerGlow1.position.y = -1.5 + g * 3.7;
+      this.innerGlow1.material.opacity = (0.11 + state.heartPulse * 0.14) * solid + 0.34 * g;
+      const gs1 = 19 + g * 6;
+      this.innerGlow1.scale.set(gs1, 25 - g * 9, 1);
+    }
+    if (this.innerGlow2) {
+      this.innerGlow2.position.y = -1.8 + g * 4.0;
+      this.innerGlow2.material.opacity = (0.08 + state.heartPulse * 0.10) * solid + 0.20 * g;
+      this.innerGlow2.scale.set(32 + g * 12, 32 - g * 10, 1);
+    }
     if (this.midFlare) {
-      this.midFlare.material.opacity = (0.16 + 0.06 * Math.sin(elapsed * 1.1) + state.heartPulse * 0.28) * Math.max(0.25, solid);
-      const fw = 34 + Math.sin(elapsed * 0.9) * 3.5 + state.heartPulse * 14;
-      this.midFlare.scale.set(fw, 7.2 + state.heartPulse * 2.5, 1);
+      this.midFlare.position.y = 1.5 + g * 0.7;
+      this.midFlare.material.opacity =
+        (0.16 + 0.06 * Math.sin(elapsed * 1.1) + state.heartPulse * 0.28) * Math.max(0.25, solid) +
+        (0.42 + 0.08 * Math.sin(elapsed * 1.4)) * g;
+      const fw = 34 + Math.sin(elapsed * 0.9) * 3.5 + state.heartPulse * 14 + g * 16;
+      this.midFlare.scale.set(fw, 7.2 + state.heartPulse * 2.5 - g * 1.2, 1);
     }
 
     if (this.baubleGroup) {

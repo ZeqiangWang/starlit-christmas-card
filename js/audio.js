@@ -1,25 +1,53 @@
 /**
- * 音频与隐藏语音引擎：
- * 1. 支持真实上传/配置的背景音乐（bgm）与隐藏录音（secretVoice）；
- * 2. 支持直接在浏览器里按住/点击录制隐藏语音（MediaRecorder）；
- * 3. 若未提供音频文件，自动启用轻柔的 Web Audio API 八音盒圣诞旋律兜底，保证比心解锁永远有温暖仪式感！
+ * 三场景轻音乐 & 隐藏语音引擎：
+ * 1. 主界面（圣诞树）       → 《夜莺》轻音乐（清澈笛声 + 竖琴柔光伴奏）
+ * 2. ✊ 握拳（星光银河系）   → 《卡农》轻音乐（经典 D 大调卡农和声与流动旋律）
+ * 3. 💗 比心（烟花+记忆照片）→ 《夜色钢琴曲》轻音乐（温柔浪漫的夜曲独奏钢琴）
+ *
+ * 每首曲目均支持：
+ * - 零配置即刻播放：高质感 Web Audio 乐器合成 + 音乐厅回声混响
+ * - 自定义替换：在 card-config.js 或「定制工坊」上传你自己的 MP3 音频即可无缝替换
  */
+
+export const TRACK_META = {
+  nightingale: { id: 'nightingale', name: '夜莺', sceneLabel: '圣诞树 · 夜莺' },
+  canon: { id: 'canon', name: '卡农', sceneLabel: '银河系 · 卡农' },
+  nightPiano: { id: 'nightPiano', name: '夜色钢琴曲', sceneLabel: '记忆照片 · 夜色钢琴曲' },
+};
+
+// 音名转频率辅助（如 'D4', 'F#5', 'C#4'）
+const NOTE_SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function noteFreq(name) {
+  if (!name || name === '-') return 0;
+  const m = /^([A-G])([#b]?)(\d)$/.exec(name);
+  if (!m) return 0;
+  let semi = NOTE_SEMITONE[m[1]];
+  if (m[2] === '#') semi += 1;
+  else if (m[2] === 'b') semi -= 1;
+  const oct = Number(m[3]);
+  const midi = (oct + 1) * 12 + semi;
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
 
 class AudioEngine {
   constructor() {
     this.ctx = null;
-    this.bgmAudio = null;
-    this.voiceAudio = null;
-    this.bgmUrl = '';
-    this.voiceUrl = '';
+    this.masterGain = null;
+    this.reverbBus = null;
+
+    this.trackAudios = { nightingale: null, canon: null, nightPiano: null };
+    this.activeTrack = 'nightingale';
     this.bgmPlaying = false;
-    this.voicePlaying = false;
     this.synthTimer = null;
-    this.synthActive = false;
+    this.synthSession = 0;
+
+    this.voiceAudio = null;
+    this.voicePlaying = false;
     this.voiceSynthTimer = null;
-    this.useSynthFallback = true;
+    this.voiceNoteTimer = null;
     this.onVoiceProgress = null;
     this.onVoiceEnd = null;
+    this.onTrackChange = null;
     this.mediaRecorder = null;
     this.recordChunks = [];
   }
@@ -27,39 +55,83 @@ class AudioEngine {
   ensureCtx() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
+      if (!AC) return null;
+      this.ctx = new AC();
+
+      // 总音量总线 + 柔和立体声延迟混响，让轻音乐有音乐厅空间感
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0.88;
+      this.masterGain.connect(this.ctx.destination);
+
+      const delayL = this.ctx.createDelay(1.0);
+      delayL.delayTime.value = 0.28;
+      const delayR = this.ctx.createDelay(1.0);
+      delayR.delayTime.value = 0.41;
+
+      const fbL = this.ctx.createGain();
+      fbL.gain.value = 0.28;
+      const fbR = this.ctx.createGain();
+      fbR.gain.value = 0.25;
+
+      const wetFilter = this.ctx.createBiquadFilter();
+      wetFilter.type = 'lowpass';
+      wetFilter.frequency.value = 2600;
+
+      const wetGain = this.ctx.createGain();
+      wetGain.gain.value = 0.26;
+
+      this.reverbBus = this.ctx.createGain();
+      this.reverbBus.connect(wetFilter);
+      wetFilter.connect(delayL);
+      wetFilter.connect(delayR);
+      delayL.connect(fbL);
+      fbL.connect(delayR);
+      delayR.connect(fbR);
+      fbR.connect(delayL);
+      delayL.connect(wetGain);
+      delayR.connect(wetGain);
+      wetGain.connect(this.masterGain);
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
   configure(audioCfg = {}) {
-    this.useSynthFallback = audioCfg.useSynthFallback !== false;
-    if (audioCfg.bgmSrc) this.setBgmSrc(audioCfg.bgmSrc);
+    const tracks = audioCfg.tracks || {};
+    if (tracks.nightingale) this.setTrackSrc('nightingale', tracks.nightingale);
+    if (tracks.canon) this.setTrackSrc('canon', tracks.canon);
+    if (tracks.nightPiano) this.setTrackSrc('nightPiano', tracks.nightPiano);
+    // 兼容旧配置 bgmSrc 作为主界面夜莺曲目
+    if (!tracks.nightingale && audioCfg.bgmSrc) {
+      this.setTrackSrc('nightingale', audioCfg.bgmSrc);
+    }
     if (audioCfg.secretVoiceSrc) this.setVoiceSrc(audioCfg.secretVoiceSrc);
   }
 
+  setTrackSrc(trackId, url) {
+    if (!TRACK_META[trackId]) return;
+    if (this.trackAudios[trackId]) {
+      this.trackAudios[trackId].pause();
+      this.trackAudios[trackId] = null;
+    }
+    if (!url) return;
+    const a = new Audio(url);
+    a.loop = true;
+    a.volume = 0.48;
+    this.trackAudios[trackId] = a;
+    if (this.bgmPlaying && this.activeTrack === trackId) {
+      this.startActiveTrack();
+    }
+  }
+
   setBgmSrc(url) {
-    if (this.bgmAudio) {
-      this.bgmAudio.pause();
-    }
-    this.bgmUrl = url;
-    if (!url) {
-      this.bgmAudio = null;
-      return;
-    }
-    this.bgmAudio = new Audio(url);
-    this.bgmAudio.loop = true;
-    this.bgmAudio.volume = 0.42;
+    this.setTrackSrc(this.activeTrack, url);
   }
 
   setVoiceSrc(url) {
-    if (this.voiceAudio) {
-      this.voiceAudio.pause();
-    }
-    this.voiceUrl = url;
+    if (this.voiceAudio) this.voiceAudio.pause();
     if (!url) {
       this.voiceAudio = null;
       return;
@@ -82,109 +154,432 @@ class AudioEngine {
     });
   }
 
-  /** 播放一颗柔和的八音盒音符 */
-  playChime(freq, duration = 1.4, volume = 0.08, delay = 0) {
+  // =========================================================================
+  // 细腻轻音乐合成音色：柔焦钢琴 / 悠扬夜莺长笛 / 晶莹竖琴
+  // =========================================================================
+
+  /** 柔焦原声钢琴（用于《夜色钢琴曲》与《卡农》和声） */
+  playPiano(freq, duration = 2.0, volume = 0.085, delay = 0) {
     const ctx = this.ensureCtx();
-    if (!ctx) return;
+    if (!ctx || !freq) return;
+    const now = ctx.currentTime + delay;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(4800, freq * 6.5), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.9), now + duration * 0.78);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(volume, now + 0.014);
+    env.gain.exponentialRampToValueAtTime(volume * 0.42, now + Math.min(0.45, duration * 0.35));
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, now);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.24;
+
+    const osc3 = ctx.createOscillator();
+    osc3.type = 'sine';
+    osc3.frequency.setValueAtTime(freq * 3, now);
+    const g3 = ctx.createGain();
+    g3.gain.value = 0.07;
+
+    osc1.connect(filter);
+    osc2.connect(g2);
+    g2.connect(filter);
+    osc3.connect(g3);
+    g3.connect(filter);
+    filter.connect(env);
+    env.connect(this.masterGain);
+    env.connect(this.reverbBus);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc3.start(now);
+    const stopAt = now + duration + 0.08;
+    osc1.stop(stopAt);
+    osc2.stop(stopAt);
+    osc3.stop(stopAt);
+  }
+
+  /** 悠扬清澈的夜莺长笛（用于主界面《夜莺》主旋律） */
+  playFlute(freq, duration = 1.6, volume = 0.075, delay = 0) {
+    const ctx = this.ensureCtx();
+    if (!ctx || !freq) return;
     const now = ctx.currentTime + delay;
 
     const osc = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.setValueAtTime(freq * 0.992, now);
+    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.07);
+
+    // 轻微颤音（Vibrato），让笛声有呼吸感
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 5.2;
+    lfoGain.gain.setValueAtTime(0.0, now);
+    lfoGain.gain.linearRampToValueAtTime(freq * 0.0055, now + Math.min(0.42, duration * 0.45));
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    // 柔和泛音
+    const osc2 = ctx.createOscillator();
     osc2.type = 'triangle';
     osc2.frequency.setValueAtTime(freq * 2, now);
-
     const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.18, now);
+    g2.gain.value = 0.11;
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.018);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(volume, now + Math.min(0.14, duration * 0.25));
+    env.gain.setValueAtTime(volume * 0.86, now + Math.max(0.15, duration * 0.65));
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.12);
 
-    osc.connect(gain);
+    osc.connect(env);
     osc2.connect(g2);
-    g2.connect(gain);
-    gain.connect(ctx.destination);
+    g2.connect(env);
+    env.connect(this.masterGain);
+    env.connect(this.reverbBus);
 
     osc.start(now);
     osc2.start(now);
-    osc.stop(now + duration + 0.05);
-    osc2.stop(now + duration + 0.05);
+    lfo.start(now);
+    const stopAt = now + duration + 0.18;
+    osc.stop(stopAt);
+    osc2.stop(stopAt);
+    lfo.stop(stopAt);
   }
 
-  /** 轻轻的星光音效（散开 / 合拢 / 许愿） */
-  playSparkle(kind = 'scatter') {
+  /** 晶莹竖琴/星光音色（用于《卡农》星光拨弦与交互音效） */
+  playHarp(freq, duration = 1.6, volume = 0.068, delay = 0) {
+    const ctx = this.ensureCtx();
+    if (!ctx || !freq) return;
+    const now = ctx.currentTime + delay;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+    const g2 = ctx.createGain();
+    g2.gain.value = 0.2;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(env);
+    osc2.connect(g2);
+    g2.connect(env);
+    env.connect(this.masterGain);
+    env.connect(this.reverbBus);
+
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + duration + 0.06);
+    osc2.stop(now + duration + 0.06);
+  }
+
+  /** 交互星光提示音 */
+  playSparkle(kind = 'tree') {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const sets = {
-      scatter: [523.25, 659.25, 783.99, 1046.5],
-      tree: [783.99, 659.25, 523.25],
-      wish: [587.33, 739.99, 880, 1174.66],
-      heart: [523.25, 659.25, 783.99, 987.77, 1318.51],
+      tree: ['E5', 'G5', 'B5', 'E6'],
+      galaxy: ['D5', 'F#5', 'A5', 'D6', 'F#6'],
+      heart: ['A4', 'C5', 'E5', 'A5', 'C6'],
+      swipe: ['E5', 'A5'],
+      wish: ['D5', 'F#5', 'A5', 'D6'],
     };
-    const notes = sets[kind] || sets.scatter;
-    notes.forEach((f, i) => this.playChime(f, 0.95, 0.045, i * 0.07));
+    const notes = sets[kind] || sets.tree;
+    notes.forEach((n, i) => this.playHarp(noteFreq(n), 0.95, 0.042, i * 0.065));
   }
 
-  /** 开关背景音乐（无文件时自动播放轻柔圣诞八音盒） */
+  // =========================================================================
+  // 三首场景专属轻音乐编排：夜莺 / 卡农 / 夜色钢琴曲
+  // =========================================================================
+
+  /** 1. 《夜莺》（主界面 · 圣诞树）：悠扬长笛 + 竖琴流动伴奏 */
+  startNightingaleSynth(session) {
+    // [主旋律笛声, 竖琴伴奏和弦音数组, 拍数(1拍=460ms)]
+    const score = [
+      // 主题 A：轻盈宛转的夜莺啼鸣
+      ['B4', ['E3', 'B3', 'E4'], 1.5],
+      ['E5', ['G4'], 0.5],
+      ['F#5', ['B3', 'F#4'], 1.0],
+      ['G5', ['E4'], 1.0],
+      ['F#5', ['D3', 'A3', 'D4'], 1.5],
+      ['E5', ['F#4'], 0.5],
+      ['D5', ['A3', 'D4'], 2.0],
+
+      ['E5', ['C3', 'G3', 'C4'], 1.5],
+      ['F#5', ['E4'], 0.5],
+      ['G5', ['G3', 'B3'], 1.0],
+      ['A5', ['E4'], 1.0],
+      ['B5', ['B2', 'F#3', 'B3'], 2.5],
+      ['A5', ['D#4'], 0.5],
+      ['G5', ['F#3'], 1.0],
+
+      // 主题 B：高飞舒展的星夜乐句
+      ['B5', ['E3', 'B3', 'G4'], 1.0],
+      ['C6', ['E4'], 0.5],
+      ['B5', ['B3'], 0.5],
+      ['A5', ['D3', 'A3', 'F#4'], 1.5],
+      ['G5', ['D4'], 0.5],
+      ['F#5', ['C3', 'G3', 'E4'], 1.5],
+      ['G5', ['C4'], 0.5],
+      ['E5', ['G2', 'D3', 'B3'], 2.0],
+
+      ['A5', ['A2', 'E3', 'C4'], 1.5],
+      ['G5', ['E4'], 0.5],
+      ['F#5', ['B2', 'F#3', 'D#4'], 1.0],
+      ['G5', ['B3'], 0.5],
+      ['F#5', ['F#3'], 0.5],
+      ['E5', ['E3', 'B3', 'G4'], 3.5],
+      ['-', ['B3', 'E4'], 0.5],
+    ];
+
+    let idx = 0;
+    const beatMs = 470;
+    const step = () => {
+      if (!this.bgmPlaying || this.synthSession !== session) return;
+      const [mel, acc, beats] = score[idx];
+      const duck = this.voicePlaying ? 0.25 : 1.0;
+      const durSec = (beats * beatMs) / 1000;
+
+      if (mel && mel !== '-') {
+        this.playFlute(noteFreq(mel), Math.max(0.55, durSec * 1.15), 0.068 * duck, 0);
+      }
+      if (acc && acc.length) {
+        acc.forEach((n, i) => {
+          this.playHarp(noteFreq(n), Math.max(1.4, durSec * 1.5), 0.036 * duck, i * 0.06);
+        });
+      }
+      idx = (idx + 1) % score.length;
+      this.synthTimer = setTimeout(step, beats * beatMs);
+    };
+    step();
+  }
+
+  /** 2. 《卡农》（握拳 · 星光银河系）：经典 D 大调卡农进行与星光变奏 */
+  startCanonSynth(session) {
+    // 8 小节经典卡农和声根音 + 分解和弦：D - A - Bm - F#m - G - D - G - A
+    const chords = [
+      ['D3', 'A3', 'D4', 'F#4'],
+      ['A2', 'E3', 'A3', 'C#4'],
+      ['B2', 'F#3', 'B3', 'D4'],
+      ['F#2', 'C#3', 'F#3', 'A3'],
+      ['G2', 'D3', 'G3', 'B3'],
+      ['D2', 'A2', 'D3', 'F#3'],
+      ['G2', 'D3', 'G3', 'B3'],
+      ['A2', 'E3', 'A3', 'C#4'],
+    ];
+
+    // 3 段循环递进的主旋律（每小节 4 个八分音符槽位，清晰呈现经典卡农旋律线）
+    const sections = [
+      // 第一遍：经典二分音符咏叹
+      [
+        ['F#5', '-', '-', '-'],
+        ['E5', '-', '-', '-'],
+        ['D5', '-', '-', '-'],
+        ['C#5', '-', '-', '-'],
+        ['B4', '-', '-', '-'],
+        ['A4', '-', '-', '-'],
+        ['B4', '-', '-', '-'],
+        ['C#5', '-', '-', '-'],
+      ],
+      // 第二遍：流动四分/八分旋律变奏
+      [
+        ['D5', '-', 'F#5', 'A5'],
+        ['A5', '-', 'E5', 'G5'],
+        ['F#5', '-', 'D5', 'F#5'],
+        ['C#5', '-', 'F#5', 'E5'],
+        ['D5', 'B4', 'D5', 'G5'],
+        ['F#5', 'D5', 'A4', 'D5'],
+        ['B4', 'D5', 'G5', 'F#5'],
+        ['E5', 'A4', 'C#5', 'E5'],
+      ],
+      // 第三遍：璀璨银河高音回响
+      [
+        ['F#5', 'D5', 'E5', 'F#5'],
+        ['E5', 'C#5', 'D5', 'E5'],
+        ['D5', 'B4', 'C#5', 'D5'],
+        ['C#5', 'A4', 'B4', 'C#5'],
+        ['B4', 'G4', 'A4', 'B4'],
+        ['A4', 'F#4', 'G4', 'A4'],
+        ['B4', 'G4', 'B4', 'D5'],
+        ['C#5', 'A4', 'E5', 'C#5'],
+      ],
+    ];
+
+    let secIdx = 0;
+    let barIdx = 0;
+    let subIdx = 0;
+    const eighthMs = 340;
+
+    const step = () => {
+      if (!this.bgmPlaying || this.synthSession !== session) return;
+      const duck = this.voicePlaying ? 0.25 : 1.0;
+      const chord = chords[barIdx];
+      const melNote = sections[secIdx][barIdx][subIdx];
+
+      // 左手分解和弦按拍流动
+      const arpNote = chord[subIdx % chord.length];
+      this.playPiano(noteFreq(arpNote), 1.85, (subIdx === 0 ? 0.056 : 0.036) * duck, 0);
+
+      // 主旋律以清透钢琴 + 星光竖琴双层叠加
+      if (melNote && melNote !== '-') {
+        const mf = noteFreq(melNote);
+        const dur = secIdx === 0 ? 2.4 : 1.35;
+        this.playPiano(mf, dur, 0.072 * duck, 0);
+        this.playHarp(mf, dur * 0.9, 0.038 * duck, 0.01);
+      }
+
+      subIdx++;
+      if (subIdx >= 4) {
+        subIdx = 0;
+        barIdx++;
+        if (barIdx >= 8) {
+          barIdx = 0;
+          secIdx = (secIdx + 1) % sections.length;
+        }
+      }
+      this.synthTimer = setTimeout(step, eighthMs);
+    };
+    step();
+  }
+
+  /** 3. 《夜色钢琴曲》（比心 · 烟花与记忆照片）：深情温柔的浪漫钢琴夜曲 */
+  startNightPianoSynth(session) {
+    // 浪漫夜曲和弦进行：Am9 → Fmaj7 → Cmaj7 → G6 → Dm7 → Am7 → Fmaj7 → E7sus4
+    const bars = [
+      { left: ['A2', 'E3', 'A3', 'B3', 'C4', 'B3'], right: ['E5', '-', 'A5', 'G5', 'E5', '-'] },
+      { left: ['F2', 'C3', 'F3', 'A3', 'C4', 'A3'], right: ['D5', '-', 'E5', 'C5', '-', '-'] },
+      { left: ['C3', 'G3', 'C4', 'D4', 'E4', 'D4'], right: ['G5', '-', 'E5', 'D5', 'C5', '-'] },
+      { left: ['G2', 'D3', 'G3', 'B3', 'D4', 'B3'], right: ['D5', '-', 'B4', 'C5', 'D5', '-'] },
+      { left: ['D2', 'A2', 'D3', 'F3', 'A3', 'F3'], right: ['F5', '-', 'E5', 'D5', 'C5', '-'] },
+      { left: ['A2', 'E3', 'A3', 'C4', 'E4', 'C4'], right: ['E5', '-', 'C5', 'B4', 'A4', '-'] },
+      { left: ['F2', 'C3', 'F3', 'A3', 'C4', 'A3'], right: ['C5', 'D5', 'E5', 'G5', 'F5', 'E5'] },
+      { left: ['E2', 'B2', 'E3', 'G#3', 'B3', 'E4'], right: ['E5', '-', '-', 'B4', 'C5', 'D5'] },
+    ];
+
+    let barIdx = 0;
+    let stepIdx = 0;
+    const stepMs = 360;
+
+    const tick = () => {
+      if (!this.bgmPlaying || this.synthSession !== session) return;
+      const duck = this.voicePlaying ? 0.25 : 1.0;
+      const bar = bars[barIdx];
+
+      const leftNote = bar.left[stepIdx];
+      const rightNote = bar.right[stepIdx];
+
+      if (leftNote) {
+        this.playPiano(noteFreq(leftNote), 2.35, (stepIdx === 0 ? 0.062 : 0.038) * duck, 0);
+      }
+      if (rightNote && rightNote !== '-') {
+        this.playPiano(noteFreq(rightNote), 2.45, 0.082 * duck, 0.012);
+      }
+
+      stepIdx++;
+      if (stepIdx >= 6) {
+        stepIdx = 0;
+        barIdx = (barIdx + 1) % bars.length;
+      }
+      this.synthTimer = setTimeout(tick, stepMs);
+    };
+    tick();
+  }
+
+  // =========================================================================
+  // 曲目切换与播放控制
+  // =========================================================================
+
+  stopAllHtmlTracks() {
+    Object.values(this.trackAudios).forEach((a) => {
+      if (a) a.pause();
+    });
+  }
+
+  /** 切换当前场景对应的轻音乐（若已在播放则无缝平滑切歌） */
+  switchTrack(trackId) {
+    if (!TRACK_META[trackId]) return;
+    const changed = this.activeTrack !== trackId;
+    this.activeTrack = trackId;
+    if (this.onTrackChange) this.onTrackChange(TRACK_META[trackId]);
+
+    if (this.bgmPlaying && changed) {
+      this.startActiveTrack();
+    }
+  }
+
+  startActiveTrack() {
+    this.ensureCtx();
+    clearTimeout(this.synthTimer);
+    this.synthSession++;
+    this.stopAllHtmlTracks();
+
+    this.bgmPlaying = true;
+    const customAudio = this.trackAudios[this.activeTrack];
+    if (customAudio) {
+      customAudio.currentTime = 0;
+      customAudio.volume = this.voicePlaying ? 0.14 : 0.48;
+      customAudio.play().catch(() => this.startSynthByTrack(this.activeTrack, this.synthSession));
+      return;
+    }
+
+    this.startSynthByTrack(this.activeTrack, this.synthSession);
+  }
+
+  startSynthByTrack(trackId, session) {
+    if (trackId === 'canon') this.startCanonSynth(session);
+    else if (trackId === 'nightPiano') this.startNightPianoSynth(session);
+    else this.startNightingaleSynth(session);
+  }
+
+  startBgm(trackId) {
+    if (trackId && TRACK_META[trackId]) this.activeTrack = trackId;
+    if (this.onTrackChange) this.onTrackChange(TRACK_META[this.activeTrack]);
+    this.startActiveTrack();
+  }
+
+  stopBgm() {
+    this.bgmPlaying = false;
+    this.synthSession++;
+    clearTimeout(this.synthTimer);
+    this.stopAllHtmlTracks();
+  }
+
   toggleBgm() {
     if (this.bgmPlaying) {
       this.stopBgm();
       return false;
     }
-    this.startBgm();
+    this.startActiveTrack();
     return true;
   }
 
-  startBgm() {
-    this.ensureCtx();
-    if (this.bgmAudio) {
-      this.bgmAudio.play().catch(() => {});
-      this.bgmPlaying = true;
-      return;
-    }
-    if (!this.useSynthFallback) return;
-    this.bgmPlaying = true;
-    this.synthActive = true;
-    // 《We Wish You a Merry Christmas》轻柔慢速八音盒序列
-    const seq = [
-      [392, 0.5], [523, 0.5], [523, 0.25], [587, 0.25], [523, 0.25], [494, 0.25],
-      [440, 0.5], [440, 0.5], [440, 0.5], [587, 0.5], [587, 0.25], [659, 0.25],
-      [587, 0.25], [523, 0.25], [494, 0.5], [392, 0.5], [392, 0.5], [659, 0.5],
-      [659, 0.25], [698, 0.25], [659, 0.25], [587, 0.25], [523, 0.5], [440, 0.5],
-      [392, 0.25], [392, 0.25], [440, 0.5], [587, 0.5], [494, 0.5], [523, 1.0],
-    ];
-    let idx = 0;
-    const step = () => {
-      if (!this.synthActive) return;
-      const [freq, beats] = seq[idx];
-      const vol = this.voicePlaying ? 0.014 : 0.038;
-      this.playChime(freq, 1.65, vol, 0);
-      if (idx % 6 === 0) this.playChime(freq * 0.5, 2.2, vol * 0.55, 0);
-      idx = (idx + 1) % seq.length;
-      this.synthTimer = setTimeout(step, beats * 920);
-    };
-    step();
-  }
-
-  stopBgm() {
-    this.bgmPlaying = false;
-    this.synthActive = false;
-    clearTimeout(this.synthTimer);
-    if (this.bgmAudio) this.bgmAudio.pause();
-  }
-
   duckBgm() {
-    if (this.bgmAudio) this.bgmAudio.volume = 0.12;
+    const a = this.trackAudios[this.activeTrack];
+    if (a) a.volume = 0.14;
   }
 
   restoreBgmDuck() {
-    if (this.bgmAudio) this.bgmAudio.volume = 0.42;
+    const a = this.trackAudios[this.activeTrack];
+    if (a) a.volume = 0.48;
   }
 
-  /** 播放 / 暂停比心解锁的隐藏语音 */
+  /** 播放 / 暂停可选的专属录音彩蛋 */
   toggleVoice() {
     if (this.voicePlaying) {
       this.stopVoice();
@@ -209,17 +604,13 @@ class AudioEngine {
       return;
     }
 
-    // 兜底：浪漫的八音盒《平安夜》乐段 + 模拟进度
     const notes = [
-      [392.0, 1.1], [440.0, 0.4], [392.0, 0.8], [329.6, 1.6],
-      [392.0, 1.1], [440.0, 0.4], [392.0, 0.8], [329.6, 1.6],
-      [587.3, 1.2], [587.3, 0.6], [493.9, 1.8],
-      [523.3, 1.2], [523.3, 0.6], [392.0, 1.8],
-      [440.0, 1.0], [440.0, 0.5], [523.3, 0.9], [493.9, 0.4], [440.0, 0.7],
-      [392.0, 1.0], [440.0, 0.4], [392.0, 0.8], [329.6, 2.0],
+      ['E5', 1.0], ['G5', 0.5], ['A5', 1.2], ['G5', 0.8],
+      ['E5', 1.0], ['D5', 0.6], ['C5', 1.6],
+      ['D5', 1.0], ['E5', 0.6], ['G5', 1.2], ['E5', 1.4],
     ];
-    const totalMs = notes.reduce((s, [, b]) => s + b * 680, 0);
-    let start = performance.now();
+    const totalMs = notes.reduce((s, [, b]) => s + b * 620, 0);
+    const start = performance.now();
     let idx = 0;
 
     const tick = () => {
@@ -237,15 +628,13 @@ class AudioEngine {
       this.voiceSynthTimer = setTimeout(tick, 120);
     };
 
-    const playNext = () => {
+    const next = () => {
       if (!this.voicePlaying || idx >= notes.length) return;
-      const [freq, beats] = notes[idx++];
-      this.playChime(freq, 2.2, 0.085, 0);
-      this.playChime(freq * 0.5, 2.6, 0.04, 0.02);
-      this.voiceNoteTimer = setTimeout(playNext, beats * 680);
+      const [n, b] = notes[idx++];
+      this.playPiano(noteFreq(n), 2.1, 0.09, 0);
+      this.voiceNoteTimer = setTimeout(next, b * 620);
     };
-
-    playNext();
+    next();
     tick();
   }
 
@@ -257,7 +646,6 @@ class AudioEngine {
     this.restoreBgmDuck();
   }
 
-  /** 在浏览器内直接录制隐藏语音（用于定制模板！） */
   async startRecording() {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       throw new Error('当前浏览器不支持录音功能，请改为上传音频文件。');
