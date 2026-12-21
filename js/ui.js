@@ -43,9 +43,20 @@ export class CardUI {
     this.elMusicBadge = document.getElementById('music-badge');
     this.elHeartHint = document.getElementById('heart-hint');
     this.elHeartRing = document.getElementById('heart-progress');
+    this.elGestureFx = document.getElementById('gesture-fx');
     this.elPhotoCard = document.getElementById('photo-focus-card');
+    this.elPhotoDots = document.getElementById('pfc-dots');
     this.elToast = document.getElementById('toast');
     this.elDiag = document.getElementById('diag');
+    this.fxTimer = null;
+  }
+
+  flashGestureFx(text) {
+    if (!this.elGestureFx || !text) return;
+    this.elGestureFx.textContent = text;
+    this.elGestureFx.classList.add('show');
+    clearTimeout(this.fxTimer);
+    this.fxTimer = setTimeout(() => this.elGestureFx.classList.remove('show'), 1250);
   }
 
   loadWishes() {
@@ -139,6 +150,18 @@ export class CardUI {
     document.getElementById('pfc-date').textContent = meta.date || '';
     document.getElementById('pfc-note').textContent = meta.note || '';
     document.getElementById('pfc-index').textContent = `${index + 1} / ${total}`;
+    if (this.elPhotoDots) {
+      const cap = Math.min(total, 16);
+      this.elPhotoDots.innerHTML = Array.from({ length: cap }, (_, i) =>
+        `<button type="button" class="pfc-dot${i === index ? ' active' : ''}" data-i="${i}" aria-label="第 ${i + 1} 张"></button>`
+      ).join('');
+      this.elPhotoDots.querySelectorAll('.pfc-dot').forEach((d) => {
+        d.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.handlers.focusPhoto(Number(d.dataset.i), 1);
+        });
+      });
+    }
     this.elPhotoCard.classList.add('show');
   }
 
@@ -354,6 +377,10 @@ export class CardUI {
       this.openModal('modal-wishes');
     });
     document.getElementById('dock-camera')?.addEventListener('click', () => this.handlers.toggleCamera());
+    document.getElementById('btn-cam-flip')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.handlers.flipCamera?.();
+    });
     document.getElementById('dock-studio')?.addEventListener('click', () => this.openModal('modal-studio'));
 
     // 右上角音乐按钮 & 顶部曲目徽章均可一键切换静音/播放

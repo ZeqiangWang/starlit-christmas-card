@@ -80,13 +80,15 @@
       </div>
     </div>
 
-    <!-- 比心识别进度环 -->
+    <!-- 比心识别进度环 & 手势反馈浮标 -->
     <div id="heart-progress" aria-hidden="true">💗</div>
+    <div id="gesture-fx" aria-hidden="true"></div>
 
-    <!-- 镜像摄像头骨架预览窗 -->
+    <!-- 镜像摄像头骨架预览窗（含手机翻转前后摄按钮） -->
     <div id="webcam-wrapper">
       <video id="webcam" autoplay playsinline webkit-playsinline muted style="display: none"></video>
       <canvas id="webcam-preview" width="160" height="120"></canvas>
+      <button type="button" id="btn-cam-flip" class="cam-flip-btn" title="切换前置/后置摄像头" aria-label="切换前后摄像头">⇄</button>
     </div>
 
     <!-- 诊断信息（按 D 显示/隐藏） -->
@@ -102,6 +104,7 @@
         <span id="pfc-date">12.25</span>
       </div>
       <p id="pfc-note"></p>
+      <div id="pfc-dots" class="pfc-dots" aria-label="回忆照片进度"></div>
       <div class="pfc-actions">
         <button type="button" id="pfc-prev">← 上一张</button>
         <span id="pfc-index">1 / 10</span>

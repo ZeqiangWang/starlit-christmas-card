@@ -279,11 +279,59 @@ body.ui-hidden #diag {
 #webcam-wrapper.active {
   opacity: 0.92;
   transform: translateY(0) scale(1);
+  pointer-events: auto;
 }
 #webcam-preview {
   width: 100%;
   height: 100%;
   display: block;
+}
+.cam-flip-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(14, 8, 18, 0.75);
+  color: var(--gold);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(6px);
+}
+.cam-flip-btn:hover {
+  background: rgba(255, 217, 138, 0.25);
+}
+
+/* 手势触发瞬间的轻盈居中视觉反馈 */
+#gesture-fx {
+  position: fixed;
+  top: 24%;
+  left: 50%;
+  transform: translate(-50%, -10px) scale(0.86);
+  z-index: 45;
+  pointer-events: none;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(20, 11, 24, 0.78);
+  border: 1px solid rgba(255, 217, 138, 0.48);
+  box-shadow: 0 10px 36px rgba(255, 168, 198, 0.24);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--gold);
+  font-size: 15px;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.24s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#gesture-fx.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
 }
 
 #heart-progress {
@@ -351,10 +399,32 @@ body.ui-hidden #diag {
   color: var(--muted);
 }
 #pfc-note {
-  margin: 7px 0 11px;
+  margin: 7px 0 9px;
   font-size: 13.5px;
   line-height: 1.65;
   color: var(--cream);
+}
+.pfc-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.pfc-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 99px;
+  background: rgba(255, 232, 200, 0.26);
+  cursor: pointer;
+  transition: width 0.24s ease, background 0.24s ease;
+}
+.pfc-dot.active {
+  width: 18px;
+  background: linear-gradient(90deg, var(--gold), var(--accent));
 }
 .pfc-actions {
   display: flex;
@@ -527,6 +597,21 @@ body.ui-hidden #diag {
   border: 1px solid var(--border);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
   user-select: text;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 217, 138, 0.3) transparent;
+}
+.modal-panel::-webkit-scrollbar,
+.studio-grid textarea::-webkit-scrollbar {
+  width: 5px;
+}
+.modal-panel::-webkit-scrollbar-track,
+.studio-grid textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+.modal-panel::-webkit-scrollbar-thumb,
+.studio-grid textarea::-webkit-scrollbar-thumb {
+  background: rgba(255, 217, 138, 0.3);
+  border-radius: 99px;
 }
 .modal-panel.wide {
   width: min(720px, 95vw);
@@ -860,19 +945,21 @@ body.show-diag #diag {
   display: block;
 }
 
-/* 轻提示（置于底部 Dock 上方，不遮挡标题与圣诞树） */
+/* 轻提示（处于上方与画布之间，避免与照片记忆浮层或底部栏重叠） */
 #toast {
   position: fixed;
-  bottom: max(108px, calc(env(safe-area-inset-bottom) + 98px));
+  top: max(136px, calc(env(safe-area-inset-top) + 128px));
   left: 50%;
-  transform: translate(-50%, 10px);
+  transform: translate(-50%, -8px);
   z-index: 150;
-  padding: 9px 18px;
+  padding: 8px 18px;
   border-radius: 999px;
-  background: rgba(24, 14, 24, 0.92);
+  background: rgba(24, 14, 24, 0.90);
   border: 1px solid var(--border);
   color: var(--cream);
-  font-size: 13px;
+  font-size: 12.5px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s, transform 0.25s;

@@ -44,6 +44,7 @@ export class GestureController {
     this.wrapper = document.getElementById('webcam-wrapper');
     this.landmarker = null;
     this.stream = null;
+    this.facingMode = 'user';
     this.running = false;
     this.lastVideoTime = -1;
 
@@ -64,7 +65,8 @@ export class GestureController {
     this.lastErr = '';
   }
 
-  async start() {
+  async start(facingMode = this.facingMode) {
+    this.facingMode = facingMode || 'user';
     if (this.running) return true;
     if (!navigator.mediaDevices?.getUserMedia) {
       this.callbacks.onStatus('当前环境不支持摄像头 · 可使用触屏/按钮交互');
@@ -75,7 +77,7 @@ export class GestureController {
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          facingMode: { ideal: 'user' },
+          facingMode: { ideal: this.facingMode },
           width: { ideal: 640 },
           height: { ideal: 480 },
           frameRate: { ideal: 30 },
@@ -161,6 +163,17 @@ export class GestureController {
     return this.start();
   }
 
+  /** 手机端切换前置 / 后置摄像头 */
+  async flipCamera() {
+    const next = this.facingMode === 'user' ? 'environment' : 'user';
+    this.stop();
+    const ok = await this.start(next);
+    if (ok) {
+      this.callbacks.onStatus(next === 'user' ? '已切换至前置摄像头' : '已切换至后置摄像头');
+    }
+    return ok;
+  }
+
   /** 判断双手比心（两只手拇指尖在下方靠近，食指尖在上方靠近） */
   detectTwoHandHeart(h1, h2) {
     const p1 = Math.max(dist(h1[0], h1[9]), 1e-4);
@@ -237,8 +250,10 @@ export class GestureController {
     const h = this.preview.height;
     this.pCtx.save();
     this.pCtx.clearRect(0, 0, w, h);
-    this.pCtx.translate(w, 0);
-    this.pCtx.scale(-1, 1);
+    if (this.facingMode === 'user') {
+      this.pCtx.translate(w, 0);
+      this.pCtx.scale(-1, 1);
+    }
     this.pCtx.drawImage(this.video, 0, 0, w, h);
     this.pCtx.fillStyle = 'rgba(10, 6, 14, 0.28)';
     this.pCtx.fillRect(0, 0, w, h);
@@ -315,8 +330,8 @@ export class GestureController {
       const primary = hands[0];
       const info = this.classifySingleHand(primary);
 
-      // 镜像后的手掌中心坐标 [-1, 1]（向左移变小，向右移变大）
-      const mirX = -(primary[9].x - 0.5) * 2;
+      // 前置摄像头镜像坐标 [-1, 1]（向左移变小，向右移变大）
+      const mirX = this.facingMode === 'user' ? -(primary[9].x - 0.5) * 2 : (primary[9].x - 0.5) * 2;
       const mirY = (primary[9].y - 0.5) * 2;
       STATE.hand.detected = true;
       STATE.hand.x = mirX;

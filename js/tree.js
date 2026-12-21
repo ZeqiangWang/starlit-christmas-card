@@ -167,8 +167,13 @@ export class ChristmasTreeScene {
     this.innerGlow2 = null;
     this.midFlare = null;
     this.heartHalo = null;
+    this.galaxyDecor = null;
+    this.galaxySprites = [];
+    this.galaxyCoreFlareV = null;
     this.snowSystem = null;
     this.wishStars = [];
+    this.meteors = [];
+    this.nextMeteorAt = 3.2;
 
     this.buildAll();
   }
@@ -182,6 +187,7 @@ export class ChristmasTreeScene {
     this.createGround();
     this.createTreeParticles();
     this.createInnerGlowAndFlares();
+    this.createGalaxyNebula();
     this.createSpiralRibbons();
     this.createBaubles();
     this.createTopStar();
@@ -523,6 +529,95 @@ export class ChristmasTreeScene {
     this.midFlare.position.set(0, 1.5, -1.0);
     this.midFlare.scale.set(38, 7.5, 1);
     this.mainGroup.add(this.midFlare);
+  }
+
+  /** 银河系专属星云团与十字星核（仅在握拳进入银河系时柔和显现） */
+  createGalaxyNebula() {
+    this.galaxyDecor = new THREE.Group();
+    this.galaxyDecor.position.set(0, 2.2, 0);
+    this.galaxyDecor.rotation.x = 0.49; // 与顶点着色器中的 28° 倾角完美对齐
+    this.mainGroup.add(this.galaxyDecor);
+
+    const clouds = [
+      { r: 0, a: 0, s: 18, c: 0xfff0cc, o: 0.42 },
+      { r: 6.5, a: 0.4, s: 15, c: 0xff98c8, o: 0.22 },
+      { r: 8.5, a: 2.1, s: 17, c: 0x76c8ff, o: 0.22 },
+      { r: 10.5, a: 3.7, s: 18, c: 0x9b7eff, o: 0.20 },
+      { r: 12.0, a: 5.1, s: 16, c: 0xffb399, o: 0.18 },
+      { r: 15.5, a: 1.2, s: 20, c: 0x62a8ff, o: 0.16 },
+      { r: 16.5, a: 4.3, s: 21, c: 0xb685ff, o: 0.15 },
+    ];
+    this.galaxySprites = clouds.map((cl) => {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: GLOW_TEX,
+          color: cl.c,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          depthTest: false,
+          fog: false,
+        })
+      );
+      sp.position.set(Math.cos(cl.a) * cl.r, 0, Math.sin(cl.a) * cl.r);
+      sp.scale.set(cl.s, cl.s, 1);
+      sp.userData = { baseOpacity: cl.o, baseScale: cl.s };
+      this.galaxyDecor.add(sp);
+      return sp;
+    });
+
+    // 银核竖向十字星芒（搭配横向 midFlare 构成璀璨星核）
+    this.galaxyCoreFlareV = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: FLARE_TEX,
+        color: 0xd8ebff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      })
+    );
+    this.galaxyCoreFlareV.material.rotation = Math.PI / 2;
+    this.galaxyCoreFlareV.position.set(0, 2.2, 0);
+    this.galaxyCoreFlareV.scale.set(16, 3.2, 1);
+    this.mainGroup.add(this.galaxyCoreFlareV);
+  }
+
+  /** 在高空生成一颗浪漫划过的细长流星 */
+  spawnAmbientMeteor() {
+    const startX = (Math.random() - 0.5) * 80;
+    const startY = 26 + Math.random() * 18;
+    const startZ = -45 - Math.random() * 45;
+    const dirX = (startX > 0 ? -1 : 1) * (18 + Math.random() * 16);
+    const dirY = -(12 + Math.random() * 10);
+
+    const sp = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: FLARE_TEX,
+        color: 0xfff4d8,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      })
+    );
+    sp.material.rotation = Math.atan2(dirY, dirX);
+    sp.position.set(startX, startY, startZ);
+    sp.scale.set(11, 1.35, 1);
+    this.scene.add(sp);
+
+    this.meteors.push({
+      sprite: sp,
+      t: 0,
+      dur: 0.95 + Math.random() * 0.45,
+      start: new THREE.Vector3(startX, startY, startZ),
+      end: new THREE.Vector3(startX + dirX * 1.8, startY + dirY * 1.8, startZ + 4),
+    });
   }
 
   createSpiralRibbons() {
@@ -958,6 +1053,41 @@ export class ChristmasTreeScene {
         }
       }
       this.snowSystem.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // 银河系专属星云团与十字银核星芒
+    if (this.galaxyDecor) {
+      this.galaxyDecor.visible = g > 0.01;
+      this.galaxyDecor.rotation.y = elapsed * 0.14;
+      this.galaxySprites.forEach((sp, i) => {
+        const pulse = 0.88 + 0.12 * Math.sin(elapsed * 1.3 + i * 1.1);
+        sp.material.opacity = sp.userData.baseOpacity * g * pulse;
+        const sc = sp.userData.baseScale * (0.7 + 0.3 * g);
+        sp.scale.set(sc, sc, 1);
+      });
+    }
+    if (this.galaxyCoreFlareV) {
+      this.galaxyCoreFlareV.visible = g > 0.02;
+      this.galaxyCoreFlareV.material.opacity = (0.34 + 0.1 * Math.sin(elapsed * 2.0)) * g;
+    }
+
+    // 定时在深空划过一颗温柔流星（圣诞树与银河系均有效）
+    if (state.mode !== 'MEMORIES' && elapsed >= this.nextMeteorAt) {
+      this.spawnAmbientMeteor();
+      this.nextMeteorAt = elapsed + (state.mode === 'GALAXY' ? 2.8 + Math.random() * 2.5 : 5.0 + Math.random() * 4.5);
+    }
+    for (let i = this.meteors.length - 1; i >= 0; i--) {
+      const mt = this.meteors[i];
+      mt.t += dt / mt.dur;
+      if (mt.t >= 1) {
+        this.scene.remove(mt.sprite);
+        mt.sprite.material.dispose();
+        this.meteors.splice(i, 1);
+        continue;
+      }
+      mt.sprite.position.lerpVectors(mt.start, mt.end, mt.t);
+      const fade = Math.sin(mt.t * Math.PI);
+      mt.sprite.material.opacity = fade * 0.82;
     }
 
     // 许愿流星

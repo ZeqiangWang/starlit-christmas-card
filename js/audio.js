@@ -33,6 +33,7 @@ class AudioEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
+    this.musicBus = null;
     this.reverbBus = null;
 
     this.trackAudios = { nightingale: null, canon: null, nightPiano: null };
@@ -60,8 +61,12 @@ class AudioEngine {
 
       // 总音量总线 + 柔和立体声延迟混响，让轻音乐有音乐厅空间感
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.88;
+      this.masterGain.gain.value = 0.90;
       this.masterGain.connect(this.ctx.destination);
+
+      this.musicBus = this.ctx.createGain();
+      this.musicBus.gain.value = 1.0;
+      this.musicBus.connect(this.masterGain);
 
       const delayL = this.ctx.createDelay(1.0);
       delayL.delayTime.value = 0.28;
@@ -78,7 +83,7 @@ class AudioEngine {
       wetFilter.frequency.value = 2600;
 
       const wetGain = this.ctx.createGain();
-      wetGain.gain.value = 0.26;
+      wetGain.gain.value = 0.28;
 
       this.reverbBus = this.ctx.createGain();
       this.reverbBus.connect(wetFilter);
@@ -91,6 +96,7 @@ class AudioEngine {
       delayL.connect(wetGain);
       delayR.connect(wetGain);
       wetGain.connect(this.masterGain);
+      this.musicBus.connect(this.reverbBus);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -197,8 +203,7 @@ class AudioEngine {
     osc3.connect(g3);
     g3.connect(filter);
     filter.connect(env);
-    env.connect(this.masterGain);
-    env.connect(this.reverbBus);
+    env.connect(this.musicBus);
 
     osc1.start(now);
     osc2.start(now);
@@ -245,8 +250,7 @@ class AudioEngine {
     osc.connect(env);
     osc2.connect(g2);
     g2.connect(env);
-    env.connect(this.masterGain);
-    env.connect(this.reverbBus);
+    env.connect(this.musicBus);
 
     osc.start(now);
     osc2.start(now);
@@ -281,13 +285,46 @@ class AudioEngine {
     osc.connect(env);
     osc2.connect(g2);
     g2.connect(env);
-    env.connect(this.masterGain);
-    env.connect(this.reverbBus);
+    env.connect(this.musicBus);
 
     osc.start(now);
     osc2.start(now);
     osc.stop(now + duration + 0.06);
     osc2.stop(now + duration + 0.06);
+  }
+
+  /** 温暖丝绒弦乐铺底（增强三首轻音乐的沉浸氛围感） */
+  playPad(noteNames, duration = 2.6, volume = 0.018) {
+    const ctx = this.ensureCtx();
+    if (!ctx || !noteNames?.length) return;
+    const now = ctx.currentTime;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1150;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(volume, now + Math.min(0.65, duration * 0.32));
+    env.gain.setValueAtTime(volume * 0.85, now + Math.max(0.7, duration * 0.72));
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.35);
+
+    filter.connect(env);
+    env.connect(this.musicBus);
+
+    noteNames.forEach((name) => {
+      const f = noteFreq(name);
+      if (!f) return;
+      [-3.5, 3.5].forEach((detune) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now);
+        osc.detune.setValueAtTime(detune, now);
+        osc.connect(filter);
+        osc.start(now);
+        osc.stop(now + duration + 0.4);
+      });
+    });
   }
 
   /** 交互星光提示音 */
@@ -363,6 +400,9 @@ class AudioEngine {
         acc.forEach((n, i) => {
           this.playHarp(noteFreq(n), Math.max(1.4, durSec * 1.5), 0.036 * duck, i * 0.06);
         });
+        if (acc.length >= 3) {
+          this.playPad(acc, Math.max(2.0, durSec * 2.2), 0.016 * duck);
+        }
       }
       idx = (idx + 1) % score.length;
       this.synthTimer = setTimeout(step, beats * beatMs);
@@ -432,9 +472,12 @@ class AudioEngine {
       const chord = chords[barIdx];
       const melNote = sections[secIdx][barIdx][subIdx];
 
-      // 左手分解和弦按拍流动
+      // 左手分解和弦按拍流动 + 每小节第一拍叠加柔暖弦乐和声铺底
       const arpNote = chord[subIdx % chord.length];
       this.playPiano(noteFreq(arpNote), 1.85, (subIdx === 0 ? 0.056 : 0.036) * duck, 0);
+      if (subIdx === 0) {
+        this.playPad([chord[0], chord[2], chord[3]], 1.9, 0.017 * duck);
+      }
 
       // 主旋律以清透钢琴 + 星光竖琴双层叠加
       if (melNote && melNote !== '-') {
@@ -486,6 +529,9 @@ class AudioEngine {
 
       if (leftNote) {
         this.playPiano(noteFreq(leftNote), 2.35, (stepIdx === 0 ? 0.062 : 0.038) * duck, 0);
+        if (stepIdx === 0) {
+          this.playPad([bar.left[0], bar.left[2], bar.left[4]], 2.3, 0.014 * duck);
+        }
       }
       if (rightNote && rightNote !== '-') {
         this.playPiano(noteFreq(rightNote), 2.45, 0.082 * duck, 0.012);
@@ -528,6 +574,14 @@ class AudioEngine {
     clearTimeout(this.synthTimer);
     this.synthSession++;
     this.stopAllHtmlTracks();
+
+    // 平滑淡入，避免切歌突兀
+    if (this.ctx && this.musicBus) {
+      const now = this.ctx.currentTime;
+      this.musicBus.gain.cancelScheduledValues(now);
+      this.musicBus.gain.setValueAtTime(0.05, now);
+      this.musicBus.gain.linearRampToValueAtTime(1.0, now + 0.45);
+    }
 
     this.bgmPlaying = true;
     const customAudio = this.trackAudios[this.activeTrack];

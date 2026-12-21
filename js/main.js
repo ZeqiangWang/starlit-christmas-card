@@ -33,6 +33,7 @@ const clock = new THREE.Clock();
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pointerDownPos = { x: 0, y: 0, t: 0 };
+let nextMemoryFireworkAt = 0;
 
 function fitCamera() {
   const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
@@ -257,6 +258,9 @@ async function init() {
       const on = await gestures.toggle();
       btn?.classList.toggle('active', on);
     },
+    flipCamera: async () => {
+      await gestures.flipCamera();
+    },
   });
 
   // 同步当前播放曲目徽章
@@ -272,24 +276,30 @@ async function init() {
     onAction: (action) => {
       if (action === 'FIST') {
         setMode('GALAXY');
+        ui.flashGestureFx('🌌 星光银河系 · 卡农');
         ui.setStatus(GESTURE_LABELS.FIST);
       } else if (action === 'HEART') {
         STATE.heartUnlocked = true;
         setMode('MEMORIES', { index: 0, fireworks: true, viaHeart: true });
+        ui.flashGestureFx('💗 烟花与记忆照片 · 夜色钢琴曲');
         ui.setStatus(GESTURE_LABELS.HEART);
       } else if (action === 'VICTORY') {
-        stepPhoto(1, '✌️ 两指翻看下一张回忆');
+        stepPhoto(1);
+        ui.flashGestureFx('✌️ 翻看下一张回忆');
+        fireworks.spawnWillow(window.innerWidth * (0.25 + Math.random() * 0.5), window.innerHeight * 0.22, 26);
         ui.setStatus(GESTURE_LABELS.VICTORY);
       } else if (action === 'SWIPE_LEFT') {
-        stepPhoto(1, '← 手掌左滑 · 下一张记忆照片');
+        stepPhoto(1);
+        ui.flashGestureFx('← 左滑 · 下一张记忆');
         ui.setStatus(GESTURE_LABELS.SWIPE_LEFT);
       } else if (action === 'SWIPE_RIGHT') {
-        stepPhoto(-1, '→ 手掌右滑 · 上一张记忆照片');
+        stepPhoto(-1);
+        ui.flashGestureFx('→ 右滑 · 上一张记忆');
         ui.setStatus(GESTURE_LABELS.SWIPE_RIGHT);
       } else if (action === 'OPEN') {
         if (STATE.mode !== 'TREE') {
           setMode('TREE');
-          ui.showToast('🎄 张开手掌 · 回到星光圣诞树（夜莺）', 2200);
+          ui.flashGestureFx('🎄 星光圣诞树 · 夜莺');
         }
         ui.setStatus(GESTURE_LABELS.OPEN);
       }
@@ -418,6 +428,17 @@ function animate() {
   treeScene.update(dt, elapsed, STATE, camera);
   photoWall.update(dt, STATE.mode, STATE.photoIndex, camera, elapsed);
   ui.updateHeartProgress(STATE.hand.heartProgress);
+
+  // 回忆照片模式下，每 4.8 秒在远空轻轻绽放一朵伴随烟花，保持氛围浪漫
+  if (STATE.mode === 'MEMORIES' && elapsed >= nextMemoryFireworkAt) {
+    fireworks.spawnWillow(
+      window.innerWidth * (0.18 + Math.random() * 0.64),
+      window.innerHeight * (0.14 + Math.random() * 0.16),
+      32
+    );
+    nextMemoryFireworkAt = elapsed + 4.8 + Math.random() * 2.2;
+  }
+
   fireworks.updateAndDraw();
 
   composer.render();

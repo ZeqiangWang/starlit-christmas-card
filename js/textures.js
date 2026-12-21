@@ -183,6 +183,10 @@ export function createMemoryCardDataUrl(preset, title, date) {
     ferris: ['#0b132b', '#1c2b54', '#5c4b7d'],
     lantern: ['#1c1112', '#47251b', '#d98f4a'],
     stars: ['#070b1a', '#182442', '#3f3d6b'],
+    sea: ['#071429', '#13325c', '#46749e'],
+    flower: ['#261423', '#612c48', '#d998a4'],
+    book: ['#1f1510', '#4f3220', '#c79258'],
+    eve: ['#140d1d', '#341e3d', '#9e5365'],
   };
   const pal = scenes[preset] || scenes.snow;
   const bg = ctx.createLinearGradient(0, py, 0, py + ph);
@@ -350,6 +354,135 @@ export function createMemoryCardDataUrl(preset, title, date) {
     ctx.moveTo(px, cy - 90);
     ctx.quadraticCurveTo(cx, cy - 28, px + pw, cy - 88);
     ctx.stroke();
+  } else if (preset === 'sea') {
+    // 夏夜海风：银月倒影 + 温柔潮汐波光
+    const moon = ctx.createRadialGradient(cx, cy - 82, 0, cx, cy - 82, 130);
+    moon.addColorStop(0, 'rgba(255,252,235,0.98)');
+    moon.addColorStop(0.28, 'rgba(182,222,255,0.45)');
+    moon.addColorStop(1, 'rgba(70,130,200,0)');
+    ctx.fillStyle = moon;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 82, 130, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff9e6';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 82, 34, 0, Math.PI * 2);
+    ctx.fill();
+    // 深蓝海面
+    ctx.fillStyle = '#091b36';
+    ctx.fillRect(px, cy + 40, pw, ph - (cy + 40 - py));
+    // 月光水波
+    for (let i = 0; i < 11; i++) {
+      const rw = 128 - i * 8;
+      ctx.fillStyle = `rgba(218,240,255,${0.55 - i * 0.04})`;
+      ctx.fillRect(cx - rw / 2 + Math.sin(i * 1.7) * 14, cy + 54 + i * 16, rw, 3.5);
+    }
+  } else if (preset === 'flower') {
+    // 巷口花店：暖光花束与柔粉玫瑰剪影
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 210);
+    glow.addColorStop(0, 'rgba(255,222,190,0.68)');
+    glow.addColorStop(0.55, 'rgba(240,140,175,0.22)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(px, py, pw, ph);
+    // 牛皮纸花束包装
+    ctx.fillStyle = '#cfa078';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 165);
+    ctx.lineTo(cx - 110, cy - 10);
+    ctx.lineTo(cx + 110, cy - 10);
+    ctx.closePath();
+    ctx.fill();
+    // 几朵粉/香槟玫瑰花球
+    const blooms = [
+      [cx - 48, cy - 26, 36, '#ff9cb8'],
+      [cx + 46, cy - 20, 34, '#ffc5a1'],
+      [cx, cy - 52, 42, '#ffb4cb'],
+      [cx - 18, cy - 4, 30, '#ffe3be'],
+      [cx + 24, cy + 2, 28, '#f78cab'],
+    ];
+    blooms.forEach(([bx, by, br, bc]) => {
+      ctx.fillStyle = bc;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,248,242,0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(bx, by, br * 0.55, 0.3, Math.PI * 1.6);
+      ctx.stroke();
+    });
+    // 丝带蝴蝶结
+    ctx.fillStyle = '#fff0dc';
+    ctx.fillRect(cx - 32, cy + 88, 64, 12);
+  } else if (preset === 'book') {
+    // 午后书屋：斜阳窗格 + 翻开的温暖书页
+    ctx.fillStyle = 'rgba(255,224,162,0.16)';
+    ctx.beginPath();
+    ctx.moveTo(px + 60, py);
+    ctx.lineTo(px + 290, py);
+    ctx.lineTo(px + pw, py + ph);
+    ctx.lineTo(px + 180, py + ph);
+    ctx.closePath();
+    ctx.fill();
+    // 木桌
+    ctx.fillStyle = '#3b2116';
+    ctx.fillRect(px, cy + 92, pw, ph - (cy + 92 - py));
+    // 翻开的书本
+    ctx.fillStyle = '#f7ebd6';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 102);
+    ctx.quadraticCurveTo(cx - 80, cy + 52, cx - 155, cy + 82);
+    ctx.lineTo(cx - 140, cy + 126);
+    ctx.quadraticCurveTo(cx - 70, cy + 100, cx, cy + 128);
+    ctx.quadraticCurveTo(cx + 70, cy + 100, cx + 140, cy + 126);
+    ctx.lineTo(cx + 155, cy + 82);
+    ctx.quadraticCurveTo(cx + 80, cy + 52, cx, cy + 102);
+    ctx.fill();
+    // 书页上方悬浮暖光尘埃
+    for (let i = 0; i < 20; i++) {
+      ctx.fillStyle = `rgba(255,232,175,${0.3 + (i % 4) * 0.14})`;
+      ctx.beginPath();
+      ctx.arc(cx - 120 + ((i * 53) % 240), cy - 90 + ((i * 37) % 160), 2 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (preset === 'eve') {
+    // 平安夜约定：星光小圣诞树 + 粉金散景光斑
+    for (let i = 0; i < 16; i++) {
+      const bx = px + hash(i * 5 + 3) * pw;
+      const by = py + hash(i * 5 + 7) * ph;
+      const br = 16 + hash(i * 7) * 32;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,212,138,0.14)' : 'rgba(255,154,186,0.14)';
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tg = ctx.createRadialGradient(cx, cy - 10, 0, cx, cy - 10, 185);
+    tg.addColorStop(0, 'rgba(255,222,155,0.62)');
+    tg.addColorStop(1, 'rgba(255,140,170,0)');
+    ctx.fillStyle = tg;
+    ctx.fillRect(px, py, pw, ph);
+    // 发光线框小圣诞树
+    ctx.strokeStyle = '#ffe6aa';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 125);
+    ctx.lineTo(cx - 64, cy - 35);
+    ctx.lineTo(cx + 64, cy - 35);
+    ctx.closePath();
+    ctx.moveTo(cx, cy - 72);
+    ctx.lineTo(cx - 88, cy + 32);
+    ctx.lineTo(cx + 88, cy + 32);
+    ctx.closePath();
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx - 112, cy + 106);
+    ctx.lineTo(cx + 112, cy + 106);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = '#fff5cc';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 134, 13, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     // 星空与弯月
     const mg = ctx.createRadialGradient(cx, cy - 50, 0, cx, cy - 50, 170);
