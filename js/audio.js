@@ -292,19 +292,8 @@ class AudioEngine {
     });
   }
 
-  /** 交互星光提示音 */
-  playSparkle(kind = 'tree') {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-    const sets = {
-      tree: ['A4', 'C5', 'E5', 'A5'],
-      galaxy: ['D5', 'F#5', 'A5', 'D6', 'F#6'],
-      heart: ['A4', 'C5', 'E5', 'A5', 'C6'],
-      swipe: ['E5', 'A5'],
-      wish: ['D5', 'F#5', 'A5', 'D6'],
-    };
-    const notes = sets[kind] || sets.tree;
-    notes.forEach((n, i) => this.playHarp(noteFreq(n), 0.95, 0.042, i * 0.065));
-  }
+  /** 已静音所有交互叮咚提示音，只保留纯净的背景轻音乐 */
+  playSparkle() {}
 
   // =========================================================================
   // 三首场景专属轻音乐编排：天空之城 / 卡农 / 赵海洋·瞬间的永恒

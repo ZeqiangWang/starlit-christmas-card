@@ -376,7 +376,6 @@ export class CardUI {
     document.getElementById('dock-letter')?.addEventListener('click', () => {
       this.renderLetter();
       this.openModal('modal-letter');
-      audioEngine.playSparkle('wish');
     });
     document.getElementById('dock-wishes')?.addEventListener('click', () => {
       this.renderWishes();
@@ -445,7 +444,6 @@ export class CardUI {
       this.renderWishes();
       input.value = '';
       this.handlers.launchWish();
-      audioEngine.playSparkle('wish');
       this.showToast('愿望已化作流星飞上圣诞树');
     });
 

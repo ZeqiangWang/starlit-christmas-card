@@ -66,7 +66,6 @@ function setMode(nextMode, opts = {}) {
   if (nextMode === 'TREE') {
     STATE.focusTarget = null;
     ui.hidePhotoFocus();
-    if (changed) audioEngine.playSparkle('tree');
     if (!STATE.cameraActive) {
       ui.setStatus('🎄 星光圣诞树 · 背景轻音乐《天空之城》');
     }
@@ -75,7 +74,6 @@ function setMode(nextMode, opts = {}) {
     STATE.focusTarget = null;
     ui.hidePhotoFocus();
     if (changed) {
-      audioEngine.playSparkle('galaxy');
       ui.showToast('🌌 握拳幻化银河系 · 轻音乐《卡农》', 2800);
     }
     if (!STATE.cameraActive) {
@@ -96,7 +94,6 @@ function setMode(nextMode, opts = {}) {
       fireworks.spawnHeartBurst();
       setTimeout(() => fireworks.triggerCelebration(), 380);
       STATE.heartPulse = 1.0;
-      audioEngine.playSparkle('heart');
       if (opts.viaHeart) {
         ui.showToast('💗 烟花绽放 · 记忆照片画廊 · 《瞬间的永恒》', 3200);
       }
@@ -119,7 +116,6 @@ function focusPhoto(index, slideDir = 0) {
   STATE.photoIndex = safe;
   if (slideDir !== 0) {
     photoWall.triggerSlide(slideDir);
-    audioEngine.playSparkle('swipe');
   }
   if (STATE.mode !== 'MEMORIES') {
     setMode('MEMORIES', { index: safe, fireworks: true });
