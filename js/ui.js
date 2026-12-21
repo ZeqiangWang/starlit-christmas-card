@@ -234,7 +234,7 @@ export class CardUI {
     STATE.heartPulse = 1.0;
 
     if (this.elHeartHint) {
-      this.elHeartHint.textContent = '🫶 语音已解锁 · 点击重听';
+      this.elHeartHint.textContent = '💗 语音已解锁 · 点击重听';
       this.elHeartHint.classList.add('unlocked');
     }
 

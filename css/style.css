@@ -860,16 +860,16 @@ body.show-diag #diag {
   display: block;
 }
 
-/* 轻提示 */
+/* 轻提示（置于底部 Dock 上方，不遮挡标题与圣诞树） */
 #toast {
   position: fixed;
-  top: max(76px, env(safe-area-inset-top));
+  bottom: max(108px, calc(env(safe-area-inset-bottom) + 98px));
   left: 50%;
-  transform: translate(-50%, -10px);
+  transform: translate(-50%, 10px);
   z-index: 150;
   padding: 9px 18px;
   border-radius: 999px;
-  background: rgba(24, 14, 24, 0.9);
+  background: rgba(24, 14, 24, 0.92);
   border: 1px solid var(--border);
   color: var(--cream);
   font-size: 13px;
@@ -896,6 +896,17 @@ body.show-diag #diag {
 
 /* 移动端适配 */
 @media (max-width: 640px) {
+  .hero-head {
+    margin-top: 42px;
+  }
+  #main-title {
+    font-size: clamp(24px, 7vw, 32px);
+    letter-spacing: 2px;
+  }
+  #main-subtitle {
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
   .dock {
     width: 96vw;
     justify-content: flex-start;

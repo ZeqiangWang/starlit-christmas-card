@@ -21,12 +21,12 @@ export class PhotoWall {
     this.items = []; // { mesh, meta, posTree, posScatter, spinSpeed, baseScale, url }
     this.loader = new THREE.TextureLoader();
     this.frameMat = new THREE.MeshStandardMaterial({
-      color: 0xffe0a8,
-      metalness: 0.95,
-      roughness: 0.16,
-      envMapIntensity: 2.0,
-      emissive: 0x3a2200,
-      emissiveIntensity: 0.45,
+      color: 0xd4ad68,
+      metalness: 0.72,
+      roughness: 0.34,
+      envMapIntensity: 0.85,
+      emissive: 0x261500,
+      emissiveIntensity: 0.14,
     });
   }
 
@@ -110,7 +110,7 @@ export class PhotoWall {
     );
     const photo = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, fog: false })
+      new THREE.MeshBasicMaterial({ map: texture, color: 0xc8c0b6, side: THREE.DoubleSide, fog: false })
     );
     photo.position.z = 0.036;
 

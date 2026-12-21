@@ -11,10 +11,20 @@
  */
 import { STATE } from './config.js';
 
-const MP_BUNDLE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-const MODEL_PATH =
-  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const MP_SOURCES = [
+  {
+    name: 'local-vendor',
+    bundle: './vendor/mediapipe/vision_bundle.mjs',
+    wasm: './vendor/mediapipe/wasm',
+    model: './vendor/hand_landmarker.task',
+  },
+  {
+    name: 'cdn',
+    bundle: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
+    wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+    model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+  },
+];
 
 const CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -84,24 +94,31 @@ export class GestureController {
     this.callbacks.onStatus('摄像头已连接，正在加载手势模型…');
 
     if (!this.landmarker) {
-      try {
-        const MP = await import(MP_BUNDLE);
-        const vision = await MP.FilesetResolver.forVisionTasks(WASM_PATH);
-        const makeOpts = (delegate) => ({
-          baseOptions: { modelAssetPath: MODEL_PATH, delegate },
-          runningMode: 'VIDEO',
-          numHands: 2,
-        });
+      let lastLoadErr = null;
+      for (const src of MP_SOURCES) {
         try {
-          this.landmarker = await MP.HandLandmarker.createFromOptions(vision, makeOpts('GPU'));
-          this.modelState = 'GPU 就绪';
-        } catch {
-          this.landmarker = await MP.HandLandmarker.createFromOptions(vision, makeOpts('CPU'));
-          this.modelState = 'CPU 就绪';
+          const MP = await import(src.bundle);
+          const vision = await MP.FilesetResolver.forVisionTasks(src.wasm);
+          const makeOpts = (delegate) => ({
+            baseOptions: { modelAssetPath: src.model, delegate },
+            runningMode: 'VIDEO',
+            numHands: 2,
+          });
+          try {
+            this.landmarker = await MP.HandLandmarker.createFromOptions(vision, makeOpts('GPU'));
+            this.modelState = `GPU 就绪 (${src.name})`;
+          } catch {
+            this.landmarker = await MP.HandLandmarker.createFromOptions(vision, makeOpts('CPU'));
+            this.modelState = `CPU 就绪 (${src.name})`;
+          }
+          break;
+        } catch (err) {
+          lastLoadErr = err;
         }
-      } catch (err) {
+      }
+      if (!this.landmarker) {
         this.modelState = '模型加载失败';
-        this.lastErr = err?.message || String(err);
+        this.lastErr = lastLoadErr?.message || String(lastLoadErr);
         this.callbacks.onStatus('手势模型加载失败 · 请检查网络或用触屏交互');
         this.callbacks.onDiag(this.buildDiag('加载失败'));
         this.stop();

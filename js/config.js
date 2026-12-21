@@ -204,5 +204,5 @@ export const GESTURE_LABELS = {
   OPEN: '🖐 张手 · 粒子散开',
   FIST: '✊ 握拳 · 树合拢',
   PINCH: '👌 捏合 · 放大照片',
-  HEART: '🫶 比心 · 解锁隐藏语音',
+  HEART: '💗 比心 · 解锁隐藏语音',
 };

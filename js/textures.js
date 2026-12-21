@@ -161,8 +161,8 @@ export function createMemoryCardDataUrl(preset, title, date) {
   c.height = h;
   const ctx = c.getContext('2d');
 
-  // 柔白拍立得相纸底
-  ctx.fillStyle = '#fdf8ee';
+  // 柔和暖米色拍立得相纸底（避免在辉光阈值下过曝发白）
+  ctx.fillStyle = '#e7dac6';
   ctx.fillRect(0, 0, w, h);
 
   // 内框画面区域
@@ -192,12 +192,16 @@ export function createMemoryCardDataUrl(preset, title, date) {
   ctx.fillStyle = bg;
   ctx.fillRect(px, py, pw, ph);
 
-  // 细腻星点
+  // 细腻星点（使用伪随机哈希均匀分布，避免出现斜线规律）
+  const hash = (n) => {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return x - Math.floor(x);
+  };
   for (let i = 0; i < 42; i++) {
-    const sx = px + ((i * 97 + 31) % pw);
-    const sy = py + ((i * 61 + 19) % (ph * 0.65));
-    const sr = (i % 5 === 0 ? 2.4 : 1.3);
-    ctx.fillStyle = `rgba(255,248,230,${0.35 + (i % 7) * 0.08})`;
+    const sx = px + hash(i * 2 + 1) * pw;
+    const sy = py + hash(i * 2 + 2) * (ph * 0.62);
+    const sr = i % 5 === 0 ? 2.2 : 1.2;
+    ctx.fillStyle = `rgba(255,248,230,${0.32 + hash(i * 3) * 0.52})`;
     ctx.beginPath();
     ctx.arc(sx, sy, sr, 0, Math.PI * 2);
     ctx.fill();

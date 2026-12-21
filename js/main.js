@@ -34,11 +34,11 @@ function fitCamera() {
   const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-  const H = SCENE_CONFIG.particles.treeHeight + 11;
-  const W = SCENE_CONFIG.particles.treeRadius * 2 + 8;
+  const H = SCENE_CONFIG.particles.treeHeight + 19;
+  const W = SCENE_CONFIG.particles.treeRadius * 2 + 10;
   const dH = H / 2 / Math.tan(vFov / 2);
   const dW = W / 2 / Math.tan(hFov / 2);
-  const dist = Math.max(48, dH, dW);
+  const dist = Math.max(54, dH, dW);
   SCENE_CONFIG.camera.z = dist;
   camera.position.z = dist;
 }
@@ -94,6 +94,9 @@ function updateDockActive() {
 }
 
 async function init() {
+  if (DEMO_MODE) {
+    document.getElementById('welcome-overlay')?.classList.add('hidden');
+  }
   STATE.activeTheme = CARD_CONFIG.theme || 'roseGold';
   audioEngine.configure(CARD_CONFIG.audio);
 
@@ -137,17 +140,17 @@ async function init() {
   scene.add(rimCool);
 
   mainGroup = new THREE.Group();
-  mainGroup.position.y = -1.2;
+  mainGroup.position.y = -3.4;
   scene.add(mainGroup);
 
-  // 后期辉光（Bloom）
+  // 后期辉光（Bloom）：适中阈值避免拍立得相纸过曝发白，保留星光与横向光晕通透感
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.76,
-    0.62,
-    0.48
+    0.66,
+    0.58,
+    0.72
   );
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
