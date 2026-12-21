@@ -358,96 +358,46 @@ body.ui-hidden #diag {
   transform: translate(-50%, -50%) scale(1);
 }
 
-/* 照片聚焦浮层卡片 */
-#photo-focus-card {
+/* 回忆照片模式左右边缘极简翻页箭头（完全不遮挡照片） */
+.mem-arrow {
   position: fixed;
-  left: 50%;
-  bottom: max(92px, env(safe-area-inset-bottom));
-  transform: translate(-50%, 16px);
-  width: min(440px, 90vw);
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: var(--glass-strong);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 25;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--gold);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s, transform 0.3s;
-  text-align: center;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.3s ease, background 0.2s, transform 0.2s;
 }
-#photo-focus-card.show {
-  opacity: 1;
+.mem-arrow.left {
+  left: max(14px, env(safe-area-inset-left));
+}
+.mem-arrow.right {
+  right: max(14px, env(safe-area-inset-right));
+}
+body.in-memories .mem-arrow {
+  opacity: 0.85;
   pointer-events: auto;
-  transform: translate(-50%, 0);
 }
-.pfc-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+body.in-memories.ui-hidden .mem-arrow {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
-#pfc-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--gold);
-}
-#pfc-date {
-  font-size: 12px;
-  color: var(--muted);
-}
-#pfc-note {
-  margin: 7px 0 9px;
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: var(--cream);
-}
-.pfc-dots {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  margin-bottom: 10px;
-  flex-wrap: wrap;
-}
-.pfc-dot {
-  width: 6px;
-  height: 6px;
-  padding: 0;
-  border: none;
-  border-radius: 99px;
-  background: rgba(255, 232, 200, 0.26);
-  cursor: pointer;
-  transition: width 0.24s ease, background 0.24s ease;
-}
-.pfc-dot.active {
-  width: 18px;
-  background: linear-gradient(90deg, var(--gold), var(--accent));
-}
-.pfc-actions {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-}
-.pfc-actions button {
-  border: 1px solid var(--border-soft);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--cream);
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.pfc-actions button:hover {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-#pfc-index {
-  font-size: 12px;
-  color: var(--muted);
+.mem-arrow:hover {
+  background: rgba(255, 217, 138, 0.2);
+  transform: translateY(-50%) scale(1.08);
 }
 
 /* 欢迎入场层 */

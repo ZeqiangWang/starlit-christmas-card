@@ -97,24 +97,9 @@
     <!-- 轻提示 -->
     <div id="toast" role="status" aria-live="polite"></div>
 
-    <!-- 记忆照片聚焦浮层 -->
-    <div id="photo-focus-card" aria-live="polite">
-      <div class="pfc-head">
-        <span id="pfc-title">冬日记忆</span>
-        <span id="pfc-date">12.25</span>
-      </div>
-      <p id="pfc-note"></p>
-      <div id="pfc-dots" class="pfc-dots" aria-label="回忆照片进度"></div>
-      <div class="pfc-actions">
-        <button type="button" id="pfc-prev">← 上一张</button>
-        <span id="pfc-index">1 / 10</span>
-        <button type="button" id="pfc-next">下一张 →</button>
-        <button type="button" id="pfc-close">回圣诞树</button>
-      </div>
-      <div style="margin-top: 7px; font-size: 11px; text-align: center; opacity: 0.72">
-        ✌️ 两指张开逐张翻看 · 👋 手掌左滑切换下一张 · ♫ 瞬间的永恒
-      </div>
-    </div>
+    <!-- 回忆照片模式左右侧极简翻页箭头（不遮挡照片画面） -->
+    <button type="button" id="mem-prev" class="mem-arrow left" aria-label="上一张照片">‹</button>
+    <button type="button" id="mem-next" class="mem-arrow right" aria-label="下一张照片">›</button>
 
     <!-- 欢迎入场层 -->
     <div id="welcome-overlay">

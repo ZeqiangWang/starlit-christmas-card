@@ -221,9 +221,9 @@ export class PhotoWall {
         const bob = Math.sin(elapsed * 1.4 + idx * 1.2) * 0.22;
 
         if (absRel <= 3) {
-          // 弧形 3D 全景记忆画廊：中间最大最清晰，左右柔和后退并面向镜头
+          // 弧形 3D 全景记忆画廊：居中舒展展示，无任何文字浮层遮挡
           const worldX = rel * spacingX + this.slideImpulse;
-          const worldY = (rel === 0 ? 2.1 : 1.7 - absRel * 0.25) + bob;
+          const worldY = (rel === 0 ? 1.8 : 1.5 - absRel * 0.25) + bob;
           const worldZ = frontZ - absRel * absRel * 1.9 - absRel * 2.2;
           _tmpTarget.set(worldX, worldY, worldZ).applyMatrix4(_invMatrix);
           target = _tmpTarget;

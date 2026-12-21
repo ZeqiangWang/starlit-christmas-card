@@ -150,29 +150,12 @@ export class CardUI {
     audioEngine.switchTrack(sceneTrack);
   }
 
-  showPhotoFocus(meta, index, total) {
-    if (!this.elPhotoCard || !meta) return;
-    document.getElementById('pfc-title').textContent = meta.title || '冬日记忆';
-    document.getElementById('pfc-date').textContent = meta.date || '';
-    document.getElementById('pfc-note').textContent = meta.note || '';
-    document.getElementById('pfc-index').textContent = `${index + 1} / ${total}`;
-    if (this.elPhotoDots) {
-      const cap = Math.min(total, 16);
-      this.elPhotoDots.innerHTML = Array.from({ length: cap }, (_, i) =>
-        `<button type="button" class="pfc-dot${i === index ? ' active' : ''}" data-i="${i}" aria-label="第 ${i + 1} 张"></button>`
-      ).join('');
-      this.elPhotoDots.querySelectorAll('.pfc-dot').forEach((d) => {
-        d.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.handlers.focusPhoto(Number(d.dataset.i), 1);
-        });
-      });
-    }
-    this.elPhotoCard.classList.add('show');
+  showPhotoFocus() {
+    document.body.classList.add('in-memories');
   }
 
   hidePhotoFocus() {
-    if (this.elPhotoCard) this.elPhotoCard.classList.remove('show');
+    document.body.classList.remove('in-memories');
   }
 
   renderPhotoWall() {
@@ -406,18 +389,14 @@ export class CardUI {
     // 比心提示胶囊点击直接触发烟花 + 记忆照片画廊
     this.elHeartHint?.addEventListener('click', () => this.handlers.onHeartMemories());
 
-    // 照片聚焦控制
-    document.getElementById('pfc-prev')?.addEventListener('click', (e) => {
+    // 回忆照片模式左右边缘极简翻页箭头
+    document.getElementById('mem-prev')?.addEventListener('click', (e) => {
       e.stopPropagation();
       this.handlers.stepPhoto(-1);
     });
-    document.getElementById('pfc-next')?.addEventListener('click', (e) => {
+    document.getElementById('mem-next')?.addEventListener('click', (e) => {
       e.stopPropagation();
       this.handlers.stepPhoto(1);
-    });
-    document.getElementById('pfc-close')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.handlers.setMode('TREE');
     });
 
     // 照片墙上传

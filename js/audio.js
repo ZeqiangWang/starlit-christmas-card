@@ -492,98 +492,98 @@ class AudioEngine {
     step();
   }
 
-  /** 3. 赵海洋《瞬间的永恒》（比心 · 记忆照片画廊）：深情流畅的钢琴独奏与温暖余韵 */
+  /** 仿真三角钢琴独奏音色（带琴槌瞬态敲击、自然泛音衰减与柔暖共鸣） */
+  playGrandPiano(freq, duration = 2.6, volume = 0.11, delay = 0) {
+    const ctx = this.ensureCtx();
+    if (!ctx || !freq) return;
+    const now = ctx.currentTime + delay;
+
+    // 1. 琴槌轻触琴弦的微弱瞬态暖声（让钢琴听起来有真实木质触键感）
+    const hammerOsc = ctx.createOscillator();
+    hammerOsc.type = 'sine';
+    hammerOsc.frequency.setValueAtTime(freq * 4.02, now);
+    const hammerGain = ctx.createGain();
+    hammerGain.gain.setValueAtTime(0.0001, now);
+    hammerGain.gain.linearRampToValueAtTime(volume * 0.16, now + 0.006);
+    hammerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    hammerOsc.connect(hammerGain);
+    hammerGain.connect(this.musicBus);
+    hammerOsc.start(now);
+    hammerOsc.stop(now + 0.065);
+
+    // 2. 多泛音共鸣琴弦 + 随时间柔和闭拢的低通滤波器
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 0.7;
+    filter.frequency.setValueAtTime(Math.min(5400, freq * 7.2), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.65), now + duration * 0.85);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(volume, now + 0.011);
+    env.gain.exponentialRampToValueAtTime(volume * 0.56, now + 0.24);
+    env.gain.exponentialRampToValueAtTime(volume * 0.22, now + duration * 0.65);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.18);
+
+    // 基频双弦微失谐（真实钢琴同音双/三弦的温润合唱感）
+    const partials = [
+      [1.0, 0.0, 'sine', 0.62],
+      [1.0, 1.4, 'triangle', 0.24],
+      [1.0, -1.4, 'sine', 0.22],
+      [2.0, 0.5, 'sine', 0.26],
+      [3.0, 0.0, 'sine', 0.11],
+      [4.0, 0.0, 'sine', 0.04],
+    ];
+
+    filter.connect(env);
+    env.connect(this.musicBus);
+
+    const stopAt = now + duration + 0.24;
+    partials.forEach(([mult, detune, type, amp]) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq * mult, now);
+      if (detune) o.detune.setValueAtTime(detune, now);
+      g.gain.value = amp;
+      o.connect(g);
+      g.connect(filter);
+      o.start(now);
+      o.stop(stopAt);
+    });
+  }
+
+  /** 3. 赵海洋《瞬间的永恒》（纯钢琴独奏版，C 大调慢板 66 BPM，还原真实前奏与主题旋律） */
   startEternalMomentSynth(session) {
-    // 柔情慢板 4/4 拍（8 个八分音符槽位/小节），经典 Am - F - C - G / Dm - Am - F - E7 抒情进行
-    // 左手 1-5-8-9-10 流水琶音 + 右手温柔上扬回落、如回忆浮现般动人的歌唱性主旋律
+    // 依据《瞬间的永恒》经典 C 调钢琴简谱编排（4/4 拍，每小节 8 个八分音符槽位）：
+    // 前奏：3 - 5 - | 6 - 5 - | 3 - 2 - | 1 - - - | 3 - 5 - | 6 - i - | 5 - 3 - | 2 - - -
+    // 主题：3 5 6 i - 5 - | 6 i 5 3 - - - | 2 3 5 6 - 3 - | 2 - 1 - - - -
     const bars = [
-      // 乐段 A：温柔回望
-      {
-        left: ['A2', 'E3', 'A3', 'B3', 'C4', 'B3', 'A3', 'E3'],
-        right: ['-', 'E5', 'A5', 'B5', 'C6', '-', 'B5', 'A5'],
-        pad: ['A2', 'E3', 'C4'],
-      },
-      {
-        left: ['F2', 'C3', 'F3', 'G3', 'A3', 'G3', 'F3', 'C3'],
-        right: ['G5', '-', 'A5', 'G5', 'E5', '-', '-', '-'],
-        pad: ['F2', 'C3', 'A3'],
-      },
-      {
-        left: ['C3', 'G3', 'C4', 'D4', 'E4', 'D4', 'C4', 'G3'],
-        right: ['-', 'C5', 'D5', 'E5', 'G5', '-', 'E5', 'D5'],
-        pad: ['C3', 'G3', 'E4'],
-      },
-      {
-        left: ['G2', 'D3', 'G3', 'A3', 'B3', 'A3', 'G3', 'D3'],
-        right: ['D5', '-', 'E5', 'D5', 'B4', '-', '-', '-'],
-        pad: ['G2', 'D3', 'B3'],
-      },
-      {
-        left: ['D2', 'A2', 'D3', 'E3', 'F3', 'E3', 'D3', 'A2'],
-        right: ['-', 'D5', 'E5', 'F5', 'A5', '-', 'G5', 'F5'],
-        pad: ['D2', 'A2', 'F3'],
-      },
-      {
-        left: ['A2', 'E3', 'A3', 'B3', 'C4', 'B3', 'A3', 'E3'],
-        right: ['E5', '-', 'C5', 'D5', 'E5', '-', '-', '-'],
-        pad: ['A2', 'E3', 'C4'],
-      },
-      {
-        left: ['F2', 'C3', 'F3', 'A3', 'C4', 'A3', 'F3', 'C3'],
-        right: ['-', 'C5', 'D5', 'E5', 'D5', 'C5', 'A4', 'C5'],
-        pad: ['F2', 'C3', 'A3'],
-      },
-      {
-        left: ['E2', 'B2', 'E3', 'G#3', 'B3', 'G#3', 'E3', 'B2'],
-        right: ['B4', '-', '-', '-', 'E5', '-', 'D5', 'C5'],
-        pad: ['E2', 'B2', 'G#3'],
-      },
-      // 乐段 B：深情升华（高音区光辉，恰如定格的永恒瞬间）
-      {
-        left: ['F2', 'C3', 'F3', 'A3', 'C4', 'A3', 'F3', 'C3'],
-        right: ['A5', '-', 'G5', 'A5', 'C6', '-', 'B5', 'A5'],
-        pad: ['F2', 'C3', 'A3'],
-      },
-      {
-        left: ['G2', 'D3', 'G3', 'B3', 'D4', 'B3', 'G3', 'D3'],
-        right: ['G5', '-', 'E5', 'G5', 'B5', '-', 'A5', 'G5'],
-        pad: ['G2', 'D3', 'B3'],
-      },
-      {
-        left: ['E2', 'B2', 'E3', 'G3', 'B3', 'G3', 'E3', 'B2'],
-        right: ['E5', '-', 'G5', 'A5', 'B5', '-', 'G5', 'E5'],
-        pad: ['E2', 'B2', 'G3'],
-      },
-      {
-        left: ['A2', 'E3', 'A3', 'C4', 'E4', 'C4', 'A3', 'E3'],
-        right: ['A5', '-', '-', 'E5', 'C6', 'B5', 'A5', 'G5'],
-        pad: ['A2', 'E3', 'C4'],
-      },
-      {
-        left: ['D2', 'A2', 'D3', 'F3', 'A3', 'F3', 'D3', 'A2'],
-        right: ['F5', '-', 'G5', 'A5', 'G5', '-', 'F5', 'E5'],
-        pad: ['D2', 'A2', 'F3'],
-      },
-      {
-        left: ['G2', 'D3', 'G3', 'B3', 'D4', 'B3', 'G3', 'D3'],
-        right: ['D5', '-', 'E5', 'F5', 'E5', '-', 'D5', 'C5'],
-        pad: ['G2', 'D3', 'B3'],
-      },
-      {
-        left: ['F2', 'C3', 'F3', 'A3', 'C4', 'A3', 'E2', 'B2'],
-        right: ['C5', '-', 'D5', 'E5', 'B4', '-', 'G#4', 'B4'],
-        pad: ['F2', 'C3', 'E3'],
-      },
-      {
-        left: ['A2', 'E3', 'A3', 'B3', 'C4', 'E4', 'A4', '-'],
-        right: ['A4', '-', '-', '-', '-', '-', '-', '-'],
-        pad: ['A2', 'E3', 'C4'],
-      },
+      // ── 前奏（轻柔如水，纯钢琴单音 + 左手分解和弦）──
+      { left: ['C3', 'G3', 'C4', 'E4', 'G3', 'C4', 'E4', 'G3'], right: ['E5', '-', '-', '-', 'G5', '-', '-', '-'] },
+      { left: ['A2', 'E3', 'A3', 'C4', 'E3', 'A3', 'C4', 'E3'], right: ['A5', '-', '-', '-', 'G5', '-', '-', '-'] },
+      { left: ['F2', 'C3', 'F3', 'A3', 'C3', 'F3', 'A3', 'C3'], right: ['E5', '-', '-', '-', 'D5', '-', '-', '-'] },
+      { left: ['C3', 'G3', 'C4', 'D4', 'E4', 'D4', 'C4', 'G3'], right: ['C5', '-', '-', '-', '-', '-', '-', '-'] },
+      { left: ['C3', 'G3', 'C4', 'E4', 'G3', 'C4', 'E4', 'G3'], right: ['E5', '-', '-', '-', 'G5', '-', '-', '-'] },
+      { left: ['A2', 'E3', 'A3', 'C4', 'E3', 'A3', 'C4', 'E3'], right: ['A5', '-', '-', '-', 'C6', '-', '-', '-'] },
+      { left: ['F2', 'C3', 'F3', 'A3', 'G2', 'D3', 'G3', 'B3'], right: ['G5', '-', '-', '-', 'E5', '-', '-', '-'] },
+      { left: ['G2', 'D3', 'G3', 'A3', 'B3', 'A3', 'G3', 'D3'], right: ['D5', '-', '-', '-', '-', '-', '-', '-'] },
+
+      // ── 主题 A（温柔深情的主旋律进入）──
+      { left: ['C3', 'G3', 'C4', 'E4', 'G3', 'C4', 'E4', 'G3'], right: ['E5', 'G5', 'A5', 'C6', '-', '-', 'G5', '-'] },
+      { left: ['A2', 'E3', 'A3', 'C4', 'E3', 'A3', 'C4', 'E3'], right: ['A5', 'C6', 'G5', 'E5', '-', '-', '-', '-'] },
+      { left: ['F2', 'C3', 'F3', 'A3', 'C3', 'F3', 'A3', 'C3'], right: ['D5', 'E5', 'G5', 'A5', '-', '-', 'E5', '-'] },
+      { left: ['G2', 'D3', 'G3', 'B3', 'C3', 'G3', 'C4', 'E4'], right: ['D5', '-', '-', '-', 'C5', '-', '-', '-'] },
+
+      { left: ['F2', 'C3', 'F3', 'A3', 'C4', 'A3', 'F3', 'C3'], right: ['E5', 'G5', 'A5', 'C6', '-', '-', 'D6', 'C6'] },
+      { left: ['E2', 'B2', 'E3', 'G3', 'B3', 'G3', 'E3', 'B2'], right: ['G5', '-', 'A5', 'G5', 'E5', '-', '-', '-'] },
+      { left: ['D2', 'A2', 'D3', 'F3', 'G2', 'D3', 'G3', 'B3'], right: ['D5', 'E5', 'G5', 'E5', 'D5', '-', 'C5', 'D5'] },
+      { left: ['C3', 'G3', 'C4', 'D4', 'E4', 'G4', 'C5', '-'], right: ['C5', '-', '-', '-', '-', '-', '-', '-'] },
     ];
 
     let barIdx = 0;
     let stepIdx = 0;
-    const stepMs = 335;
+    const eighthMs = 435; // 约 69 BPM 抒情慢板
 
     const tick = () => {
       if (!this.bgmPlaying || this.synthSession !== session) return;
@@ -593,17 +593,14 @@ class AudioEngine {
       const leftNote = bar.left[stepIdx];
       const rightNote = bar.right[stepIdx];
 
+      // 纯钢琴左手柔和流动分解和弦（无任何电子铺底）
       if (leftNote && leftNote !== '-') {
-        this.playPiano(noteFreq(leftNote), 2.55, (stepIdx === 0 ? 0.062 : 0.036) * duck, 0);
+        const lVol = stepIdx === 0 ? 0.068 : stepIdx === 4 ? 0.052 : 0.036;
+        this.playGrandPiano(noteFreq(leftNote), 2.8, lVol * duck, 0);
       }
-      if (stepIdx === 0 && bar.pad) {
-        this.playPad(bar.pad, 2.6, 0.015 * duck);
-      }
+      // 纯钢琴右手歌唱性主旋律
       if (rightNote && rightNote !== '-') {
-        // 右手主旋律轻柔带一点微弱八度泛音光晕
-        const rf = noteFreq(rightNote);
-        this.playPiano(rf, 2.7, 0.086 * duck, 0.01);
-        this.playHarp(rf, 1.9, 0.022 * duck, 0.016);
+        this.playGrandPiano(noteFreq(rightNote), 3.1, 0.105 * duck, 0.008);
       }
 
       stepIdx++;
@@ -611,7 +608,7 @@ class AudioEngine {
         stepIdx = 0;
         barIdx = (barIdx + 1) % bars.length;
       }
-      this.synthTimer = setTimeout(tick, stepMs);
+      this.synthTimer = setTimeout(tick, eighthMs);
     };
     tick();
   }
