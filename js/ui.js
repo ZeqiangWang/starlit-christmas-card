@@ -163,24 +163,36 @@ export class CardUI {
     if (!grid) return;
     const items = this.handlers.getPhotos();
     if (!items.length) {
-      grid.innerHTML = '<div class="empty-tip">还没有照片，点击上方「添加照片」上传你的专属回忆吧。</div>';
+      grid.innerHTML =
+        '<div class="empty-tip">' +
+        '<p style="margin:0 0 14px">还没有上传照片，点击下方按钮即可直接从手机或电脑相册多选上传（刷新也会自动保存）。</p>' +
+        '<button type="button" id="empty-upload-btn" class="btn-primary" style="padding:10px 22px;font-size:13.5px;border-radius:999px">📷 选择相册照片</button>' +
+        '</div>';
+      grid.querySelector('#empty-upload-btn')?.addEventListener('click', () => {
+        document.getElementById('wall-photo-input')?.click();
+      });
       return;
     }
     grid.innerHTML = items
       .map(
         (it, i) => `
-      <button type="button" class="pw-item" data-idx="${i}">
+      <div class="pw-item" data-idx="${i}">
+        <button type="button" class="pw-del" data-del="${i}" aria-label="删除这张照片">×</button>
         <img src="${it.url}" alt="${esc(it.meta.title)}" loading="lazy" />
-        <div class="pw-cap">
-          <strong>${esc(it.meta.title)}</strong>
-          <span>${esc(it.meta.date)}</span>
-        </div>
-      </button>`
+      </div>`
       )
       .join('');
-    grid.querySelectorAll('.pw-item').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.dataset.idx);
+    grid.querySelectorAll('.pw-del').forEach((delBtn) => {
+      delBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await this.handlers.removePhoto?.(Number(delBtn.dataset.del));
+        this.renderPhotoWall();
+        this.showToast('已删除该照片', 1500);
+      });
+    });
+    grid.querySelectorAll('.pw-item').forEach((card) => {
+      card.addEventListener('click', () => {
+        const idx = Number(card.dataset.idx);
         this.closeAllModals();
         this.handlers.focusPhoto(idx);
       });
@@ -399,15 +411,72 @@ export class CardUI {
       this.handlers.stepPhoto(1);
     });
 
-    // 照片墙上传
+    // 照片墙上传、一键云端同步给对方看 & 清空
+    const GH_TOKEN_KEY = 'starlit-gh-sync-token';
     const photoAddInput = document.getElementById('wall-photo-input');
+    const syncPanel = document.getElementById('sync-panel');
+    const tokenInput = document.getElementById('gh-token-input');
+    const syncBtn = document.getElementById('wall-sync-btn');
+    const syncConfirmBtn = document.getElementById('gh-sync-confirm');
+
+    const doCloudSync = async (token) => {
+      if (!syncConfirmBtn || !syncBtn) return;
+      syncBtn.disabled = true;
+      syncConfirmBtn.disabled = true;
+      syncBtn.textContent = '☁️ 同步中…';
+      syncConfirmBtn.textContent = '正在保存…';
+      try {
+        const count = await this.handlers.syncPhotos(token);
+        localStorage.setItem(GH_TOKEN_KEY, token);
+        if (syncPanel) syncPanel.hidden = true;
+        this.showToast(`✅ 已保存 ${count} 张照片！约 30 秒后对方打开链接就能看到`, 4200);
+      } catch (err) {
+        if (syncPanel) syncPanel.hidden = false;
+        this.showToast(`同步失败：${err.message || err}`, 4200);
+      } finally {
+        syncBtn.disabled = false;
+        syncConfirmBtn.disabled = false;
+        syncBtn.textContent = '☁️ 保存给对方看';
+        syncConfirmBtn.textContent = '立即保存同步';
+      }
+    };
+
     document.getElementById('wall-add-btn')?.addEventListener('click', () => photoAddInput?.click());
+    syncBtn?.addEventListener('click', () => {
+      const savedToken = localStorage.getItem(GH_TOKEN_KEY) || '';
+      if (savedToken) {
+        doCloudSync(savedToken);
+      } else if (syncPanel) {
+        syncPanel.hidden = !syncPanel.hidden;
+        if (!syncPanel.hidden && tokenInput) tokenInput.focus();
+      }
+    });
+    syncConfirmBtn?.addEventListener('click', () => {
+      const tk = tokenInput?.value.trim() || localStorage.getItem(GH_TOKEN_KEY) || '';
+      if (!tk) {
+        this.showToast('请先粘贴 GitHub Token');
+        return;
+      }
+      doCloudSync(tk);
+    });
+    document.getElementById('gh-token-clear')?.addEventListener('click', () => {
+      localStorage.removeItem(GH_TOKEN_KEY);
+      if (tokenInput) tokenInput.value = '';
+      this.showToast('已清除本机保存的 Token', 1800);
+    });
+
+    document.getElementById('wall-clear-btn')?.addEventListener('click', async () => {
+      if (!this.handlers.getPhotos().length) return;
+      await this.handlers.clearPhotos?.();
+      this.renderPhotoWall();
+      this.showToast('已清空全部照片（点「保存给对方看」可同步清空云端）', 2400);
+    });
     photoAddInput?.addEventListener('change', async (e) => {
       const n = await this.handlers.uploadPhotos(e.target.files);
       e.target.value = '';
       if (n) {
         this.renderPhotoWall();
-        this.showToast(`已挂上 ${n} 张新照片到圣诞树`);
+        this.showToast(`已上传 ${n} 张照片，点「☁️ 保存给对方看」即可同步给对方！`, 3400);
       }
     });
 

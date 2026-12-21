@@ -71,7 +71,7 @@
           <button type="button" id="dock-tree" class="dock-btn active">🎄 圣诞树</button>
           <button type="button" id="dock-galaxy" class="dock-btn">✊ 银河系</button>
           <button type="button" id="dock-memories" class="dock-btn">💗 回忆照片</button>
-          <button type="button" id="dock-photos" class="dock-btn">🖼️ 相册</button>
+          <button type="button" id="dock-photos" class="dock-btn">🖼️ 上传照片</button>
           <button type="button" id="dock-letter" class="dock-btn">💌 信件</button>
           <button type="button" id="dock-wishes" class="dock-btn">🌠 愿望</button>
           <button type="button" id="dock-camera" class="dock-btn">📷 手势</button>
@@ -123,17 +123,35 @@
       </div>
     </div>
 
-    <!-- 弹窗 1：照片墙 -->
+    <!-- 弹窗 1：手机 / 电脑照片墙上传管理 -->
     <div id="modal-photos" class="modal-backdrop">
       <div class="modal-panel wide">
         <div class="modal-head">
-          <h3>🖼️ 记忆照片墙</h3>
-          <div style="display: flex; gap: 8px; align-items: center">
-            <button type="button" id="wall-add-btn" class="btn-ghost" style="padding: 6px 12px; font-size: 12.5px">
-              ＋ 添加照片
+          <h3>🖼️ 我的记忆照片</h3>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+            <button type="button" id="wall-add-btn" class="btn-primary" style="padding: 7px 14px; font-size: 12.5px; border-radius: 999px">
+              ＋ 上传手机照片
+            </button>
+            <button type="button" id="wall-sync-btn" class="btn-ghost" style="padding: 6px 12px; font-size: 12px; border-radius: 999px; border-color: rgba(255, 217, 138, 0.55); color: var(--gold)">
+              ☁️ 保存给对方看
+            </button>
+            <button type="button" id="wall-clear-btn" class="btn-ghost" style="padding: 6px 11px; font-size: 12px; border-radius: 999px">
+              清空
             </button>
             <input type="file" id="wall-photo-input" accept="image/*" multiple hidden />
             <button type="button" class="modal-close" aria-label="关闭">×</button>
+          </div>
+        </div>
+        <div id="sync-panel" class="sync-panel" hidden>
+          <p class="sync-tip">
+            首次同步需填写一次你的 GitHub Token（仅保存在你自己的手机本地，用于把照片存到仓库，约 30 秒后对方打开同一网址即可看到）：
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">点击生成 Token</a>
+            （选定 <code>starlit-christmas-card</code> 仓库，给 <code>Contents: Read and write</code> 权限）
+          </p>
+          <div class="sync-row">
+            <input type="password" id="gh-token-input" placeholder="粘贴 github_pat_... 或 ghp_..." autocomplete="off" />
+            <button type="button" id="gh-sync-confirm" class="btn-primary" style="padding: 8px 14px; font-size: 12.5px; border-radius: 10px">立即保存同步</button>
+            <button type="button" id="gh-token-clear" class="btn-ghost" style="padding: 8px 10px; font-size: 12px; border-radius: 10px">清除</button>
           </div>
         </div>
         <div id="photo-wall-grid" class="photo-wall-grid"></div>

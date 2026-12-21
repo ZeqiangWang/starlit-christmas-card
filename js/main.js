@@ -89,6 +89,10 @@ function setMode(nextMode, opts = {}) {
       STATE.photoIndex = idx;
       STATE.focusTarget = photoWall.items[idx].mesh;
       ui.showPhotoFocus(photoWall.items[idx].meta, idx, total);
+    } else {
+      ui.hidePhotoFocus();
+      ui.openModal('modal-photos');
+      ui.showToast('还没有照片，直接从手机相册上传即可展示', 2600);
     }
     if (opts.fireworks || changed) {
       fireworks.spawnHeartBurst();
@@ -234,6 +238,9 @@ async function init() {
     focusPhoto,
     stepPhoto,
     uploadPhotos: (files) => photoWall.addUploadedFiles(files),
+    removePhoto: (idx) => photoWall.removeAt(idx),
+    clearPhotos: () => photoWall.clearAllAndSave(),
+    syncPhotos: (token) => photoWall.syncToGitHub(token),
     reloadPhotos: (list) => photoWall.loadFromConfig(list),
     getPhotos: () => photoWall.items,
     launchWish: () => {
