@@ -2,10 +2,10 @@
  * 跨端手势识别引擎（电脑摄像头 + 手机前置摄像头）：
  * 支持五类核心浪漫手势（零冲突防抖设计）：
  *   ✊ 握拳（FIST）          → 幻化璀璨 3D 银河系 + 《卡农》
- *   💗 比心（HEART）         → 单手/双手比心，盛大烟花 + 浮现记忆照片画廊 + 《夜色钢琴曲》
+ *   💗 比心（HEART）         → 单手/双手比心，盛大烟花 + 浮现记忆照片画廊 + 《瞬间的永恒》
  *   ✌️ 两指张开（VICTORY）   → 一张一张翻看我们的回忆照片（保持可连续翻页）
  *   👋 手掌左滑（SWIPE_LEFT）→ 照片向左滑动切下一张（同步支持右滑切上一张）
- *   🖐 张开手掌静止（OPEN）  → 回到主界面星光圣诞树 + 《夜莺》
+ *   🖐 张开手掌静止（OPEN）  → 回到主界面星光圣诞树 + 《天空之城》
  */
 import { STATE } from './config.js';
 
@@ -340,7 +340,7 @@ export class GestureController {
       const twoHeart = hands.length >= 2 && this.detectTwoHandHeart(hands[0], hands[1]);
       const isHeart = twoHeart || info.fingerHeart;
 
-      // 1. 优先识别：💗 比心（保持约 8 帧触发烟花 + 记忆照片 + 夜色钢琴曲）
+      // 1. 优先识别：💗 比心（保持约 8 帧触发烟花 + 记忆照片 + 瞬间的永恒）
       if (isHeart) {
         this.drawSkeleton(hands, 'HEART');
         STATE.hand.gesture = 'HEART';
@@ -398,7 +398,7 @@ export class GestureController {
 
       this.drawSkeleton(hands, '');
 
-      // 4. ✊ 握拳（银河系 + 卡农）vs 🖐 静止张手（回到圣诞树 + 夜莺）
+      // 4. ✊ 握拳（银河系 + 卡农）vs 🖐 静止张手（回到圣诞树 + 天空之城）
       let action = null;
       if (info.extended <= 1) {
         STATE.hand.gesture = 'FIST';

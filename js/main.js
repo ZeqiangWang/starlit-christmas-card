@@ -1,12 +1,12 @@
 /**
  * 圣诞手势贺卡主入口：
  * 三大浪漫互动场景 + 自动场景配乐：
- *   1. 主界面（TREE）    ：星光粒子圣诞树         → 背景轻音乐《夜莺》
+ *   1. 主界面（TREE）    ：星光粒子圣诞树         → 背景轻音乐《天空之城》
  *   2. ✊ 握拳（GALAXY）  ：璀璨 3D 旋涡星光银河系 → 背景轻音乐《卡农》
- *   3. 💗 比心（MEMORIES）：盛大烟花 + 很多记忆照片 → 背景轻音乐《夜色钢琴曲》
+ *   3. 💗 比心（MEMORIES）：盛大烟花 + 很多记忆照片 → 背景轻音乐《瞬间的永恒》（赵海洋）
  *      - ✌️ 两指张开：一张一张翻看回忆照片
  *      - 👋 手掌左滑：照片向左滑切下一张（右滑切上一张，触屏同样支持左右滑动）
- *      - 🖐 张手静止：回到主界面星光圣诞树（《夜莺》）
+ *      - 🖐 张手静止：回到主界面星光圣诞树（《天空之城》）
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -50,8 +50,8 @@ function fitCamera() {
 
 function getTrackForMode(mode) {
   if (mode === 'GALAXY') return 'canon';
-  if (mode === 'MEMORIES') return 'nightPiano';
-  return 'nightingale';
+  if (mode === 'MEMORIES') return 'eternalMoment';
+  return 'skyCity';
 }
 
 function setMode(nextMode, opts = {}) {
@@ -68,7 +68,7 @@ function setMode(nextMode, opts = {}) {
     ui.hidePhotoFocus();
     if (changed) audioEngine.playSparkle('tree');
     if (!STATE.cameraActive) {
-      ui.setStatus('🎄 星光圣诞树 · 背景轻音乐《夜莺》');
+      ui.setStatus('🎄 星光圣诞树 · 背景轻音乐《天空之城》');
     }
   } else if (nextMode === 'GALAXY') {
     STATE.hasExpandedOnce = true;
@@ -98,11 +98,11 @@ function setMode(nextMode, opts = {}) {
       STATE.heartPulse = 1.0;
       audioEngine.playSparkle('heart');
       if (opts.viaHeart) {
-        ui.showToast('💗 烟花绽放 · 记忆照片画廊 · 《夜色钢琴曲》', 3200);
+        ui.showToast('💗 烟花绽放 · 记忆照片画廊 · 《瞬间的永恒》', 3200);
       }
     }
     if (!STATE.cameraActive) {
-      ui.setStatus('💗 记忆照片 · ✌️两指翻看 / 👋左滑切图 · 《夜色钢琴曲》');
+      ui.setStatus('💗 记忆照片 · ✌️两指翻看 / 👋左滑切图 · 《瞬间的永恒》');
     }
   }
 
@@ -224,13 +224,13 @@ async function init() {
   ui = new CardUI(CARD_CONFIG, {
     onEnter: async (withCamera) => {
       STATE.interactionEnabled = true;
-      audioEngine.startBgm('nightingale');
+      audioEngine.startBgm('skyCity');
       document.getElementById('btn-bgm')?.classList.add('active');
       if (withCamera) {
         const ok = await gestures.start();
         document.getElementById('dock-camera')?.classList.toggle('active', ok);
       } else {
-        ui.setStatus('🎄 星光圣诞树 · 正在播放《夜莺》 · 点击下方按钮切换银河与回忆');
+        ui.setStatus('🎄 星光圣诞树 · 正在播放《天空之城》 · 点击下方按钮切换银河与回忆');
       }
       setTimeout(() => fireworks.triggerCelebration(), 350);
     },
@@ -267,7 +267,7 @@ async function init() {
   audioEngine.onTrackChange = (meta) => {
     ui.updateTrackBadge(meta);
   };
-  ui.updateTrackBadge(TRACK_META.nightingale);
+  ui.updateTrackBadge(TRACK_META.skyCity);
 
   // 跨端手势控制器
   gestures = new GestureController({
@@ -281,7 +281,7 @@ async function init() {
       } else if (action === 'HEART') {
         STATE.heartUnlocked = true;
         setMode('MEMORIES', { index: 0, fireworks: true, viaHeart: true });
-        ui.flashGestureFx('💗 烟花与记忆照片 · 夜色钢琴曲');
+        ui.flashGestureFx('💗 烟花与记忆照片 · 瞬间的永恒');
         ui.setStatus(GESTURE_LABELS.HEART);
       } else if (action === 'VICTORY') {
         stepPhoto(1);
@@ -299,7 +299,7 @@ async function init() {
       } else if (action === 'OPEN') {
         if (STATE.mode !== 'TREE') {
           setMode('TREE');
-          ui.flashGestureFx('🎄 星光圣诞树 · 夜莺');
+          ui.flashGestureFx('🎄 星光圣诞树 · 天空之城');
         }
         ui.setStatus(GESTURE_LABELS.OPEN);
       }
@@ -395,7 +395,7 @@ async function init() {
     STATE.interactionEnabled = true;
     if (urlMode === 'galaxy') setMode('GALAXY');
     else if (urlMode === 'memories') setMode('MEMORIES', { index: 0, fireworks: true });
-    else ui.setStatus('预览模式 · 🎄圣诞树(夜莺) / ✊银河系(卡农) / 💗烟花回忆(夜色钢琴曲)');
+    else ui.setStatus('预览模式 · 🎄圣诞树(天空之城) / ✊银河系(卡农) / 💗烟花回忆(瞬间的永恒)');
   }
 
   updateDockActive();

@@ -180,7 +180,7 @@ export const STATE = {
   focusTarget: null,
   photoIndex: 0,
   photoSlideVelocity: 0,
-  activeTrack: 'nightingale', // 'nightingale' | 'canon' | 'nightPiano'
+  activeTrack: 'skyCity', // 'skyCity' | 'canon' | 'eternalMoment'
   hand: {
     detected: false,
     x: 0,
@@ -203,9 +203,9 @@ export const STATE = {
 
 export const GESTURE_LABELS = {
   NONE: '伸出手掌试试',
-  OPEN: '🖐 张开手掌 · 回到星光圣诞树（夜莺）',
+  OPEN: '🖐 张开手掌 · 回到星光圣诞树（天空之城）',
   FIST: '✊ 握拳 · 幻化星光银河系（卡农）',
-  HEART: '💗 比心 · 烟花与记忆照片（夜色钢琴曲）',
+  HEART: '💗 比心 · 烟花与记忆照片（瞬间的永恒）',
   VICTORY: '✌️ 两指张开 · 逐张翻看回忆照片',
   SWIPE_LEFT: '👋 手掌左滑 · 切换下一张照片',
   SWIPE_RIGHT: '👋 手掌右滑 · 返回上一张照片',

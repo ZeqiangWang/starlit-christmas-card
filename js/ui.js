@@ -135,6 +135,8 @@ export class CardUI {
     if (!el) return;
     el.classList.add('open');
     STATE.modalOpen = true;
+    // 打开相册、信件、愿望、定制等其他页面时，自动切换播放赵海洋《瞬间的永恒》
+    audioEngine.switchTrack('eternalMoment');
     if (id === 'modal-photos') this.renderPhotoWall();
     if (id === 'modal-studio') this.fillStudioForm();
   }
@@ -142,6 +144,10 @@ export class CardUI {
   closeAllModals() {
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.remove('open'));
     STATE.modalOpen = false;
+    // 关闭弹窗回到主场景后，平滑切回当前 3D 场景对应的轻音乐
+    const sceneTrack =
+      STATE.mode === 'GALAXY' ? 'canon' : STATE.mode === 'MEMORIES' ? 'eternalMoment' : 'skyCity';
+    audioEngine.switchTrack(sceneTrack);
   }
 
   showPhotoFocus(meta, index, total) {
@@ -516,11 +522,11 @@ export class CardUI {
       if (n) this.showToast(`已添加 ${n} 张照片`);
     });
 
-    // 分别上传三首场景轻音乐（夜莺 / 卡农 / 夜色钢琴曲）与隐藏语音
+    // 分别上传三首场景轻音乐（天空之城 / 卡农 / 瞬间的永恒）与隐藏语音
     [
-      ['st-bgm-nightingale', 'nightingale', '《夜莺》'],
+      ['st-bgm-skycity', 'skyCity', '《天空之城》'],
       ['st-bgm-canon', 'canon', '《卡农》'],
-      ['st-bgm-piano', 'nightPiano', '《夜色钢琴曲》'],
+      ['st-bgm-eternal', 'eternalMoment', '《瞬间的永恒》'],
     ].forEach(([elId, trackId, label]) => {
       document.getElementById(elId)?.addEventListener('change', (e) => {
         const f = e.target.files?.[0];
