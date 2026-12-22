@@ -2,7 +2,9 @@
 
 可商业化售卖的中英双语 3D 圣诞手势互动贺卡 Web 应用，**零构建纯静态架构**，支持一键部署到 **GitHub Pages** 与 **Vercel**，适配 iOS Safari、Android Chrome 及桌面端摄像头。
 
-- **在线地址**：<https://zeqiangwang.github.io/starlit-christmas-card/>
+- **海外英文直达**：<https://zeqiangwang.github.io/starlit-christmas-card/>
+- **国内中文直达**：<https://zeqiangwang.github.io/starlit-christmas-card/zh/>
+- **创作者官方爱发电主页（星光贺卡工坊）**：<https://ifdian.net/a/starlitcard>（原作者本人官方入驻）
 
 ---
 
