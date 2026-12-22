@@ -519,7 +519,14 @@ export class LandingStudio {
     });
     this.setUploadProgress(0, 0);
     if (!res) return;
-    if (res.addedCount > 0) {
+    if (res.cloudFailed > 0) {
+      const detail = res.cloudErrors?.[0] ? ` (${res.cloudErrors[0]})` : '';
+      const msg =
+        lang === 'zh'
+          ? `云端上传失败 ${res.cloudFailed} 张${detail}，已暂存本地预览`
+          : `Cloud upload failed for ${res.cloudFailed} photo(s)${detail} — saved locally`;
+      this.callbacks.onToast?.(msg, 4600);
+    } else if (res.addedCount > 0) {
       const fn = t('photoAddedToast', lang);
       this.callbacks.onToast?.(typeof fn === 'function' ? fn(res.addedCount) : `+${res.addedCount}`, 2400);
     }
@@ -721,9 +728,10 @@ export class LandingStudio {
       fileInput?.click();
     });
     fileInput?.addEventListener('change', async (e) => {
-      const files = e.target.files;
+      // ★ 必须先用 Array.from 快照拷贝 FileList，再清空 value，否则清空 value 会把动态 FileList 直接清成空数组！
+      const files = Array.from(e.target.files || []);
       e.target.value = '';
-      if (files?.length) await this.handlePhotoFiles(files);
+      if (files.length) await this.handlePhotoFiles(files);
     });
     if (dropZone) {
       ['dragenter', 'dragover'].forEach((evt) => {

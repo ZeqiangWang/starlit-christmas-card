@@ -1,10 +1,14 @@
 /**
- * 12 张圣诞照片存储、前端智能压缩与跨设备持久化服务（Module 1 / 3 / 4）：
- * - 全站统一上限：MAX_PHOTOS = 12（可由 src/config/commerce.js 控制）
- * - 客户端 Canvas 等比缩放（长边 ≤ 600px）并自适应压至 ≤ 60KB（WebP 优先，JPEG 兜底）
- * - Cloudinary 无签名直传（支持并发限流 = 3 + 实时上传进度回调），仅存极短 public_id
- * - 内置 5 张轻量化冬日示例图（p1..p5），离线与线上 100% 零裂图
- * - 未配置 Cloudinary 时自动降级至本机 IndexedDB 离线持久化，绝不把 Base64 塞进 ?card= 导致链接爆长
+ * 12 张圣诞照片存储、高清智能压缩与 Cloudinary 无签名直传服务：
+ * - 全站统一上限：MAX_PHOTOS = 12（由 src/config/commerce.js 控制）
+ * - 高清压缩：长边上限 1280px，输出质量 0.88（单张清晰锐利且可控在 ~150-250KB 内）
+ * - Cloudinary Unsigned Upload：
+ *     1. 严格使用 https://api.cloudinary.com/v1_1/${cloudName}/image/upload
+ *     2. 严禁手动设置 Content-Type（由浏览器自动附带 multipart boundary）
+ *     3. FormData 仅传 Unsigned Preset 允许的 file（带匹配 MIME 的合法文件名）与 upload_preset
+ *     4. 非 200 时解析 error.message 并在控制台与返回结果中暴露真实错误，绝不静默吞错
+ *     5. 读取云端图直接使用清晰原上传图（零二次降质，不额外消耗转换额度）
+ * - 未配置 Cloudinary 时自动降级至本机 IndexedDB 离线持久化
  */
 import { COMMERCE_CONFIG } from '../config/commerce.js';
 
@@ -20,20 +24,41 @@ export const PRESET_PHOTOS = [
 
 const DB_NAME = 'starlit-xmas-photos-v3';
 const STORE_NAME = 'gallery_store';
+const PLACEHOLDER_RE = /^(your_|demo_placeholder|<.*>|xxx+|replace_me)$/i;
 
-export function isCloudinaryConfigured() {
-  return Boolean(
-    COMMERCE_CONFIG.CLOUDINARY_CLOUD_NAME?.trim() &&
-      COMMERCE_CONFIG.CLOUDINARY_UPLOAD_PRESET?.trim()
-  );
+/** 读取生效的 Cloudinary 配置（支持 commerce.js 主配置 + 运行时覆盖，过滤空值与占位符） */
+export function getCloudinaryConfig() {
+  const runtime = (typeof window !== 'undefined' && window.__STARLIT_CLOUDINARY__) || null;
+  let storedCloud = '';
+  let storedPreset = '';
+  try {
+    storedCloud = localStorage.getItem('starlit_cloudinary_cloud') || '';
+    storedPreset = localStorage.getItem('starlit_cloudinary_preset') || '';
+  } catch {}
+
+  const cloudName = String(
+    runtime?.cloudName || COMMERCE_CONFIG.CLOUDINARY_CLOUD_NAME || storedCloud || ''
+  ).trim();
+  const uploadPreset = String(
+    runtime?.uploadPreset || COMMERCE_CONFIG.CLOUDINARY_UPLOAD_PRESET || storedPreset || ''
+  ).trim();
+
+  const validCloud = cloudName && !PLACEHOLDER_RE.test(cloudName) ? cloudName : '';
+  const validPreset = uploadPreset && !PLACEHOLDER_RE.test(uploadPreset) ? uploadPreset : '';
+  return { cloudName: validCloud, uploadPreset: validPreset };
 }
 
-/** 根据 Cloudinary public_id 拼出带自动格式/自动画质/600px 限宽的公网加速链接 */
+export function isCloudinaryConfigured() {
+  const { cloudName, uploadPreset } = getCloudinaryConfig();
+  return Boolean(cloudName && uploadPreset);
+}
+
+/** 根据 Cloudinary public_id 拼出高清原上传图链接（不降采为低清缩略图，省去实时转换额度） */
 export function buildCloudinaryUrl(publicId) {
-  const cloud = COMMERCE_CONFIG.CLOUDINARY_CLOUD_NAME?.trim();
-  if (!cloud || !publicId) return '';
+  const { cloudName } = getCloudinaryConfig();
+  if (!cloudName || !publicId) return '';
   const cleanId = String(publicId).replace(/^\/+/, '');
-  return `https://res.cloudinary.com/${encodeURIComponent(cloud)}/image/upload/f_auto,q_auto,w_600/${cleanId}`;
+  return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/image/upload/${cleanId}`;
 }
 
 export function getPresetPhotos() {
@@ -101,15 +126,29 @@ export async function saveLocalPhotos(photos) {
   });
 }
 
-// ── 客户端智能等比缩放与 ≤ 60KB 压缩 ─────────────────────────
+// ── 客户端高清等比缩放（长边 ≤ 1280px，质量 0.88，可控在 150-250KB） ──
 function canvasToBlob(canvas, type, quality) {
   return new Promise((resolve) => {
     try {
-      canvas.toBlob((b) => resolve(b), type, quality);
+      if (typeof canvas.toBlob !== 'function') return resolve(null);
+      canvas.toBlob((b) => resolve(b && b.size > 0 ? b : null), type, quality);
     } catch {
       resolve(null);
     }
   });
+}
+
+function dataUrlToBlob(dataUrl) {
+  try {
+    const [head, body] = String(dataUrl || '').split(',');
+    const mime = (head.match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+    const bin = atob(body || '');
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  } catch {
+    return null;
+  }
 }
 
 function blobToDataUrl(blob) {
@@ -121,7 +160,15 @@ function blobToDataUrl(blob) {
   });
 }
 
-export async function compressImageFile(file, maxSide = 600, maxBytes = 60 * 1024) {
+function extForMime(mime) {
+  const m = String(mime || '').toLowerCase();
+  if (m.includes('webp')) return 'webp';
+  if (m.includes('png')) return 'png';
+  if (m.includes('gif')) return 'gif';
+  return 'jpg';
+}
+
+export async function compressImageFile(file, maxSide = 1280, quality = 0.88, softMaxBytes = 280 * 1024) {
   const bitmapOrImg = await new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -136,7 +183,19 @@ export async function compressImageFile(file, maxSide = 600, maxBytes = 60 * 102
     img.src = url;
   });
 
-  if (!bitmapOrImg) return null;
+  // 特殊格式（如部分 HEIC）浏览器无法直接画到 Canvas 时，优雅降级直传原始文件，防止空文件失败
+  if (!bitmapOrImg) {
+    if (file && file.size > 0) {
+      const fallbackDataUrl = await blobToDataUrl(file);
+      return {
+        blob: file,
+        mime: file.type || 'image/jpeg',
+        ext: extForMime(file.type),
+        dataUrl: fallbackDataUrl,
+      };
+    }
+    return null;
+  }
 
   const iw = bitmapOrImg.naturalWidth || bitmapOrImg.width;
   const ih = bitmapOrImg.naturalHeight || bitmapOrImg.height;
@@ -150,48 +209,118 @@ export async function compressImageFile(file, maxSide = 600, maxBytes = 60 * 102
   canvas.width = cw;
   canvas.height = ch;
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmapOrImg, 0, 0, cw, ch);
 
-  // 优先 WebP，若浏览器不支持则回退 JPEG，并阶梯降质确保 ≤ 60KB
-  const mimes = ['image/webp', 'image/jpeg'];
-  let bestBlob = null;
-  for (const mime of mimes) {
-    let q = 0.82;
-    for (let attempt = 0; attempt < 5; attempt++) {
+  // 优先 WebP（若浏览器支持且真实产出 image/webp），否则使用高清 JPEG；绝不暴降画质
+  const candidates = ['image/webp', 'image/jpeg'];
+  for (const mime of candidates) {
+    const qSteps = [quality, 0.84, 0.78];
+    let lastValid = null;
+    for (const q of qSteps) {
       const b = await canvasToBlob(canvas, mime, q);
       if (!b || (mime === 'image/webp' && b.type !== 'image/webp')) break;
-      bestBlob = b;
-      if (b.size <= maxBytes) return { blob: b, dataUrl: await blobToDataUrl(b) };
-      q -= 0.12;
+      lastValid = b;
+      if (b.size <= softMaxBytes) {
+        return {
+          blob: b,
+          mime: b.type || mime,
+          ext: extForMime(b.type || mime),
+          dataUrl: await blobToDataUrl(b),
+        };
+      }
     }
-    if (bestBlob) return { blob: bestBlob, dataUrl: await blobToDataUrl(bestBlob) };
+    if (lastValid) {
+      return {
+        blob: lastValid,
+        mime: lastValid.type || mime,
+        ext: extForMime(lastValid.type || mime),
+        dataUrl: await blobToDataUrl(lastValid),
+      };
+    }
   }
 
-  const fallbackUrl = canvas.toDataURL('image/jpeg', 0.72);
-  return { blob: null, dataUrl: fallbackUrl };
+  // canvas.toBlob 全部不可用时的稳健兜底：从 toDataURL 转回合法 JPEG Blob
+  const fallbackUrl = canvas.toDataURL('image/jpeg', quality);
+  const fallbackBlob = dataUrlToBlob(fallbackUrl) || file;
+  return {
+    blob: fallbackBlob,
+    mime: fallbackBlob?.type || 'image/jpeg',
+    ext: extForMime(fallbackBlob?.type || 'image/jpeg'),
+    dataUrl: fallbackUrl,
+  };
 }
 
-/** 静默上传压缩后的单张照片至 Cloudinary（Unsigned Upload），返回极短 public_id */
-export async function uploadBlobToCloudinary(blob, filename = 'card-photo.jpg') {
-  const cloud = COMMERCE_CONFIG.CLOUDINARY_CLOUD_NAME?.trim();
-  const preset = COMMERCE_CONFIG.CLOUDINARY_UPLOAD_PRESET?.trim();
-  if (!cloud || !preset || !blob) return null;
+/**
+ * 静默上传单张高清照片至 Cloudinary（Unsigned Upload）：
+ * - 严格不手写 Content-Type header，由浏览器自动设置 multipart/form-data boundary
+ * - FormData 仅附加 file（带合法文件名与 MIME）与 upload_preset，无冲突字段
+ * - 非 200 时解析 error.message 并在控制台完整打印，绝不静默吞错
+ */
+export async function uploadBlobToCloudinary(blob, filename = 'photo.jpg') {
+  const { cloudName, uploadPreset } = getCloudinaryConfig();
+  if (!cloudName || !uploadPreset) {
+    throw new Error('Cloudinary 未配置（请在 src/config/commerce.js 填写 CLOUDINARY_CLOUD_NAME 和 CLOUDINARY_UPLOAD_PRESET）');
+  }
+  if (!blob || !blob.size) {
+    throw new Error('图片文件为空，无法上传');
+  }
+
+  const mime = blob.type || 'image/jpeg';
+  const safeExt = extForMime(mime);
+  const baseName = String(filename || 'photo').replace(/\.[^.]+$/, '');
+  const finalName = `${baseName}.${safeExt}`;
+
+  // 构造带合法文件名与 MIME 类型的 File 对象（兼容 iOS Safari / Chrome FormData）
+  let uploadPayload = blob;
+  try {
+    uploadPayload = new File([blob], finalName, { type: mime });
+  } catch {
+    uploadPayload = blob;
+  }
 
   const form = new FormData();
-  form.append('file', blob, filename);
-  form.append('upload_preset', preset);
+  form.append('file', uploadPayload, finalName);
+  form.append('upload_preset', uploadPreset);
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud)}/image/upload`, {
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`;
+  const res = await fetch(endpoint, {
     method: 'POST',
     body: form,
   });
-  if (!res.ok) throw new Error(`Cloudinary HTTP ${res.status}`);
-  const json = await res.json();
-  const publicId = String(json.public_id || '').trim();
-  if (!publicId) throw new Error('Missing public_id');
+
+  let json = null;
+  try {
+    json = await res.json();
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok) {
+    const cloudMsg = json?.error?.message || `HTTP ${res.status}`;
+    console.error('[Cloudinary Upload Failed]', {
+      status: res.status,
+      endpoint,
+      uploadPreset,
+      mime,
+      sizeBytes: blob.size,
+      error: json?.error || cloudMsg,
+    });
+    throw new Error(cloudMsg);
+  }
+
+  const publicId = String(json?.public_id || '').trim();
+  const secureUrl = String(json?.secure_url || '').trim();
+  if (!publicId && !secureUrl) {
+    console.error('[Cloudinary Upload Failed] Unexpected payload:', json);
+    throw new Error('Cloudinary 返回缺少 secure_url / public_id');
+  }
+
   return {
     publicId,
-    url: buildCloudinaryUrl(publicId) || json.secure_url,
+    secureUrl: secureUrl || buildCloudinaryUrl(publicId),
+    url: secureUrl || buildCloudinaryUrl(publicId),
   };
 }
 
@@ -199,22 +328,23 @@ export async function uploadBlobToCloudinary(blob, filename = 'card-photo.jpg') 
  * 批量处理用户选中的多张图片：
  * - 自动裁截以严格不超过 MAX_PHOTOS (12)
  * - 并发上限为 3，防止手机同时拉起 12 路上传卡顿或失败
- * - 回调 onProgress(completed, batchTotal)
+ * - 暴露真实 cloudErrors 列表，避免吞掉上传失败原因
  */
 export async function processPhotoFiles(files, currentCount = 0, onProgress = null) {
   const validFiles = Array.from(files || []).filter(
-    (f) => f && (f.type?.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name || ''))
+    (f) => f && (f.type?.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name || ''))
   );
   const remaining = Math.max(0, MAX_PHOTOS - currentCount);
   const overflow = Math.max(0, validFiles.length - remaining);
   const batch = validFiles.slice(0, remaining);
 
   if (!batch.length) {
-    return { added: [], overflow, cloudFailed: 0 };
+    return { added: [], overflow, cloudFailed: 0, cloudErrors: [] };
   }
 
   const useCloud = isCloudinaryConfigured();
   const results = new Array(batch.length);
+  const cloudErrors = [];
   let completed = 0;
   let cloudFailed = 0;
   let cursor = 0;
@@ -225,26 +355,29 @@ export async function processPhotoFiles(files, currentCount = 0, onProgress = nu
       const idx = cursor++;
       const file = batch[idx];
       try {
-        const compressed = await compressImageFile(file, 600, 60 * 1024);
+        const compressed = await compressImageFile(file, 1280, 0.88);
         if (!compressed) continue;
         const title = (file.name || '').replace(/\.[^.]+$/, '').slice(0, 22) || `Photo ${currentCount + idx + 1}`;
         const uid = `u_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
 
         if (useCloud && compressed.blob) {
           try {
-            const uploaded = await uploadBlobToCloudinary(compressed.blob, `${uid}.webp`);
-            if (uploaded?.publicId) {
+            const uploaded = await uploadBlobToCloudinary(compressed.blob, `${uid}.${compressed.ext}`);
+            if (uploaded?.secureUrl || uploaded?.publicId) {
               results[idx] = {
                 id: uid,
                 kind: 'cloudinary',
                 publicId: uploaded.publicId,
-                url: uploaded.url,
+                url: uploaded.secureUrl || uploaded.url,
                 title,
               };
               continue;
             }
-          } catch {
+          } catch (err) {
             cloudFailed++;
+            const reason = err?.message || String(err);
+            cloudErrors.push(reason);
+            console.error(`[photoStorage] Photo "${file.name}" Cloudinary upload failed:`, reason);
           }
         }
 
@@ -263,7 +396,7 @@ export async function processPhotoFiles(files, currentCount = 0, onProgress = nu
   };
 
   await Promise.all(Array.from({ length: Math.min(concurrency, batch.length) }, () => worker()));
-  return { added: results.filter(Boolean), overflow, cloudFailed };
+  return { added: results.filter(Boolean), overflow, cloudFailed, cloudErrors };
 }
 
 /**
@@ -293,7 +426,7 @@ export function serializePhotosForUrl(photos = []) {
   return { tokens, hasLocalOnly };
 }
 
-/** 收件人端从 URL 短 Token 还原为可直接渲染的完整图片列表（无缓存跨设备 100% 还原） */
+/** 收件人端从 URL 短 Token 还原为可直接渲染的高清图片列表（无缓存跨设备 100% 还原） */
 export function hydratePhotosFromTokens(tokens) {
   if (!Array.isArray(tokens)) return null;
   if (tokens.length === 0) return [];

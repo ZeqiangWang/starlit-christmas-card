@@ -37,7 +37,28 @@ let userLockedTrack = false; // 若用户手动选了特定歌曲则不随 3D �
 let photosList = [];
 let toastTimer = null;
 let whisperTimer = null;
+let statusPillTimer = null;
 let idleTimer = null;
+
+/** 极简顶部手势状态小圆点（摄像头开启/模型加载期间常驻提示，就绪或识别到手后几秒柔和自动隐退） */
+function updateGestureStatusPill(text, stage = 'ready') {
+  const pill = document.getElementById('gesture-status-pill');
+  const txt = document.getElementById('gesture-status-text');
+  if (!pill || !txt) return;
+  if (!text || stage === 'stopped') {
+    pill.classList.remove('show');
+    return;
+  }
+  txt.textContent = text;
+  pill.dataset.stage = stage;
+  pill.classList.add('show');
+  clearTimeout(statusPillTimer);
+  if (stage === 'ready' || stage === 'detected') {
+    statusPillTimer = setTimeout(() => pill.classList.remove('show'), 3200);
+  } else if (stage === 'blocked') {
+    statusPillTimer = setTimeout(() => pill.classList.remove('show'), 6500);
+  }
+}
 let pointerDown = { x: 0, y: 0, t: 0 };
 let switchTimer = null;
 
@@ -142,7 +163,12 @@ async function addPhotosBatch(files, onProgress = null, persistLocal = true) {
   if (res.added.length) {
     await syncPhotosEverywhere([...photosList, ...res.added], persistLocal);
   }
-  return { addedCount: res.added.length, overflow: res.overflow, cloudFailed: res.cloudFailed };
+  return {
+    addedCount: res.added.length,
+    overflow: res.overflow,
+    cloudFailed: res.cloudFailed,
+    cloudErrors: res.cloudErrors || [],
+  };
 }
 
 function renderPhotoDrawer() {
@@ -312,6 +338,10 @@ async function enterMagicExperience({ withCamera = true, cardData = null } = {})
   document.body.classList.add('magic-active');
   STATE.interactionEnabled = true;
 
+  // ★ 关键兼容：必须在点击事件同步调用栈最顶部发起 getUserMedia 与音频解锁，
+  //   避免被 Three.js 初始化耗时截断导致 iOS Safari / Android Chrome 拦截摄像头或静音！
+  const camPromise = withCamera ? gestures.start() : null;
+
   const track = resolveTrackId(cardData?.bgm || cardState.get().bgm || 'skyCity');
   if (!audioEngine.playing && track !== 'off') {
     audioEngine.startTrack(track, 1.5);
@@ -322,8 +352,8 @@ async function enterMagicExperience({ withCamera = true, cardData = null } = {})
   showBriefWhisper();
   wakeMinimalHud();
 
-  if (withCamera) {
-    const ok = await gestures.start();
+  if (camPromise) {
+    const ok = await camPromise;
     document.getElementById('imm-btn-cam')?.classList.toggle('active', ok);
   }
 }
@@ -418,9 +448,9 @@ function bindMinimalHudEvents() {
     showToast(t('photoClearedToast'), 1800);
   });
   wallInput?.addEventListener('change', async (e) => {
-    const files = e.target.files;
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!files?.length) return;
+    if (!files.length) return;
     if (photosList.length >= MAX_PHOTOS) {
       const fn = t('photoLimitToast');
       showToast(typeof fn === 'function' ? fn(MAX_PHOTOS) : `Max ${MAX_PHOTOS}`, 2600);
@@ -440,7 +470,14 @@ function bindMinimalHudEvents() {
       !RAW_CARD_PARAM
     );
     if (wrap) wrap.hidden = true;
-    if (res.addedCount) {
+    if (res.cloudFailed > 0) {
+      const detail = res.cloudErrors?.[0] ? ` (${res.cloudErrors[0]})` : '';
+      const msg =
+        getLang() === 'zh'
+          ? `云端上传失败 ${res.cloudFailed} 张${detail}，已暂存本地预览`
+          : `Cloud upload failed for ${res.cloudFailed} photo(s)${detail} — saved locally`;
+      showToast(msg, 4600);
+    } else if (res.addedCount) {
       const fn = t('photoAddedToast');
       showToast(typeof fn === 'function' ? fn(res.addedCount) : `+${res.addedCount}`, 2200);
     }
@@ -538,10 +575,12 @@ async function init() {
 
   engine2d = new EffectsEngine(document.getElementById('scene-canvas'));
 
-  window.addEventListener('resize', () => {
+  const handleViewportResize = () => {
     starlit3d.resize();
     engine2d.resize();
-  });
+  };
+  window.addEventListener('resize', handleViewportResize);
+  window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 120));
 
   window.__STARLIT_PERF__ = () => ({
     fps: activeEffect === 'starlight' ? starlit3d.fps : engine2d.fps,
@@ -581,7 +620,7 @@ async function init() {
   });
 
   gestures = new GestureController({
-    onStatus: () => {},
+    onStatus: (text, stage) => updateGestureStatusPill(text, stage),
     onToast: (msg, dur) => showToast(msg, dur),
     onDiag: () => {},
     onCameraBlocked: () => {

@@ -234,7 +234,7 @@ export const SCENE_CONFIG = {
     maxCount: 12,
     loops: 3,
   },
-  pixelRatioCap: IS_MOBILE ? 1.35 : 1.5,
+  pixelRatioCap: 2,
 };
 
 export const STATE = {

@@ -589,6 +589,12 @@
     <!-- ======================================================================
          第三幕：极简自动隐退式沉浸 HUD（无文字遮挡，仅角落低透明度纯图标）
          ====================================================================== -->
+    <!-- 极简自动隐退手势状态小圆点（摄像头开启 / 模型加载 / 识别就绪后几秒自动隐藏） -->
+    <div id="gesture-status-pill" class="gesture-status-pill" aria-live="polite">
+      <span id="gesture-status-dot" class="gesture-status-dot"></span>
+      <span id="gesture-status-text"></span>
+    </div>
+
     <!-- 仅进入前 3 秒淡显的一行极简轻提示，随后自动隐退 -->
     <div id="imm-whisper" class="imm-whisper" aria-live="polite">Raise your hand gently or tap anywhere ✨</div>
 

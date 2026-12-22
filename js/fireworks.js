@@ -15,7 +15,7 @@ export class FireworksOverlay {
     this.scale = 1;
     this.particles = [];
     this.smokes = [];
-    this.glowCanvas = this.makeGlow(32);
+    this.glowCanvas = this.makeGlow(128);
     this.resize();
   }
 
@@ -29,7 +29,8 @@ export class FireworksOverlay {
     const ctx = c.getContext('2d');
     const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
     g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.35, 'rgba(255,244,225,0.28)');
+    g.addColorStop(0.16, 'rgba(255,248,232,0.82)');
+    g.addColorStop(0.42, 'rgba(255,234,204,0.22)');
     g.addColorStop(1, 'rgba(255,220,200,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, size, size);
@@ -38,10 +39,10 @@ export class FireworksOverlay {
 
   resize() {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.width = window.innerWidth;
-    this.height = window.innerHeight;
-    this.canvas.width = Math.max(1, Math.floor(this.width * this.dpr));
-    this.canvas.height = Math.max(1, Math.floor(this.height * this.dpr));
+    this.width = this.canvas?.clientWidth || window.innerWidth;
+    this.height = this.canvas?.clientHeight || window.innerHeight;
+    this.canvas.width = Math.max(1, Math.round(this.width * this.dpr));
+    this.canvas.height = Math.max(1, Math.round(this.height * this.dpr));
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.scale = Math.min(this.width, this.height) / 900;
   }

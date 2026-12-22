@@ -68,13 +68,15 @@ export class Starlit3DController {
     this.camera.position.set(0, 2, SCENE_CONFIG.camera.z);
     this.fitCamera();
 
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !IS_MOBILE,
+      antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
     });
+    this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, SCENE_CONFIG.pixelRatioCap));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
@@ -86,9 +88,11 @@ export class Starlit3DController {
       pmrem.dispose();
 
       this.composer = new EffectComposer(this.renderer);
+      this.composer.setPixelRatio(dpr);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.composer.addPass(
-        new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.56, 0.52, 0.74)
+        new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.32, 0.90)
       );
       this.composer.addPass(new OutputPass());
     }
@@ -115,8 +119,9 @@ export class Starlit3DController {
     this.controls.addEventListener('end', () => (STATE.userDragging = false));
     this.controls.update();
 
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy?.() || 4);
     this.treeScene = new ChristmasTreeScene(this.scene, this.mainGroup, this.themeId);
-    this.photoWall = new PhotoWall(this.mainGroup);
+    this.photoWall = new PhotoWall(this.mainGroup, maxAniso);
     this.fireworks = new FireworksOverlay(this.fwCanvas, this.themeId);
 
     this.bindPointer();
@@ -142,12 +147,19 @@ export class Starlit3DController {
 
   resize() {
     if (!this.initialized) return;
-    this.camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = this.container?.clientWidth || window.innerWidth;
+    const h = this.container?.clientHeight || window.innerHeight;
+    this.camera.aspect = w / Math.max(h, 1);
     this.camera.updateProjectionMatrix();
     this.fitCamera();
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    if (this.composer) this.composer.setSize(window.innerWidth, window.innerHeight);
-    this.treeScene?.setPixelRatio(window.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h);
+    if (this.composer) {
+      this.composer.setPixelRatio(dpr);
+      this.composer.setSize(w, h);
+    }
+    this.treeScene?.setPixelRatio(dpr);
     this.fireworks?.resize();
   }
 

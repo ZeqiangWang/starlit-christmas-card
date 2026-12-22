@@ -17,10 +17,10 @@ import {
   makeSkyTexture,
 } from './textures.js';
 
-const GLOW_TEX = makeRadialTexture(128, [
+const GLOW_TEX = makeRadialTexture(256, [
   [0.0, 'rgba(255,255,255,1)'],
-  [0.2, 'rgba(255,248,232,0.65)'],
-  [0.5, 'rgba(255,222,182,0.16)'],
+  [0.14, 'rgba(255,250,238,0.82)'],
+  [0.38, 'rgba(255,226,188,0.20)'],
   [1.0, 'rgba(255,200,150,0)'],
 ]);
 
@@ -118,12 +118,12 @@ const TREE_FRAG = /* glsl */ `
     float r = length(uv) * 2.0;
     if (r > 1.0) discard;
 
-    float core = pow(1.0 - r, 2.5);
+    float core = pow(1.0 - r, 3.0);
 
-    // 十字星芒 + 轻微横向辉光（银河模式下星芒更璀璨）
-    float rayX = max(0.0, 1.0 - abs(uv.y) * 24.0) * max(0.0, 1.0 - abs(uv.x) * 1.85);
-    float rayY = max(0.0, 1.0 - abs(uv.x) * 26.0) * max(0.0, 1.0 - abs(uv.y) * 2.3);
-    float rays = rayX * (0.52 + vGalaxy * 0.24) + rayY * (0.38 + vGalaxy * 0.20);
+    // 十字星芒 + 轻微横向辉光（银河模式下星芒更璀璨锐利）
+    float rayX = max(0.0, 1.0 - abs(uv.y) * 28.0) * max(0.0, 1.0 - abs(uv.x) * 1.9);
+    float rayY = max(0.0, 1.0 - abs(uv.x) * 30.0) * max(0.0, 1.0 - abs(uv.y) * 2.35);
+    float rays = rayX * (0.56 + vGalaxy * 0.24) + rayY * (0.42 + vGalaxy * 0.20);
 
     float a = clamp((core + rays * 0.60) * vTw, 0.0, 1.0);
     if (a < 0.004) discard;

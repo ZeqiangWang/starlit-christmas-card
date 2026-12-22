@@ -23,22 +23,23 @@ const _invMatrix = new THREE.Matrix4();
 
 function createBokehHaloTexture() {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = c.height = 256;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 64);
-  g.addColorStop(0, 'rgba(255, 224, 152, 0.72)');
-  g.addColorStop(0.55, 'rgba(255, 196, 130, 0.24)');
+  const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 128);
+  g.addColorStop(0, 'rgba(255, 228, 162, 0.78)');
+  g.addColorStop(0.45, 'rgba(255, 198, 134, 0.24)');
   g.addColorStop(1, 'rgba(255, 180, 120, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 export class PhotoWall {
-  constructor(mainGroup) {
+  constructor(mainGroup, maxAnisotropy = 8) {
     this.mainGroup = mainGroup;
+    this.maxAnisotropy = Math.min(8, Math.max(1, maxAnisotropy || 4));
     this.group = new THREE.Group();
     this.mainGroup.add(this.group);
 
@@ -55,13 +56,13 @@ export class PhotoWall {
       emissive: 0x331c04,
       emissiveIntensity: 0.16,
     });
-    // 复古拍立得暖白纸边材质
+    // 复古拍立得温润米白相纸材质（控制在 Bloom 阈值以下，杜绝白边泛光发雾）
     this.polaroidMat = new THREE.MeshStandardMaterial({
-      color: 0xfbf5e9,
-      metalness: 0.04,
-      roughness: 0.78,
-      emissive: 0x241c12,
-      emissiveIntensity: 0.12,
+      color: 0xd6ccbe,
+      metalness: 0.02,
+      roughness: 0.86,
+      emissive: 0x16120c,
+      emissiveIntensity: 0.04,
     });
     this.bokehHaloTex = createBokehHaloTexture();
     this.slideImpulse = 0;
@@ -182,7 +183,11 @@ export class PhotoWall {
         url,
         (tex) => {
           tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = 2;
+          tex.anisotropy = this.maxAnisotropy;
+          tex.generateMipmaps = true;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.needsUpdate = true;
           resolve(tex);
         },
         undefined,
@@ -229,14 +234,14 @@ export class PhotoWall {
     );
     const photoMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ map: texture, color: 0xf4eee6, side: THREE.DoubleSide, fog: false })
+      new THREE.MeshBasicMaterial({ map: texture, color: 0xe6e2dc, side: THREE.DoubleSide, fog: false })
     );
     photoMesh.position.set(0, photoOffsetY, 0.032);
 
     const haloMat = new THREE.MeshBasicMaterial({
       map: this.bokehHaloTex,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.18,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
@@ -332,16 +337,16 @@ export class PhotoWall {
 
           if (rel === 0) {
             s = isNarrow ? 2.75 : 3.6;
-            targetHalo = 0.72 + Math.sin(elapsed * 2.2) * 0.1;
+            targetHalo = 0.36 + Math.sin(elapsed * 2.2) * 0.06;
           } else if (absRel === 1) {
             s = isNarrow ? 1.72 : 2.18;
-            targetHalo = 0.28;
+            targetHalo = 0.16;
           } else if (absRel === 2) {
             s = isNarrow ? 1.24 : 1.55;
-            targetHalo = 0.16;
+            targetHalo = 0.1;
           } else {
             s = 1.0;
-            targetHalo = 0.1;
+            targetHalo = 0.06;
           }
         } else {
           const bgAngle = (idx / n) * Math.PI * 2 + elapsed * 0.08;

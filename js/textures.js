@@ -74,12 +74,12 @@ export function makeAnamorphicFlareTexture(w = 512, h = 128) {
   return t;
 }
 
-/** 柔和雪花纹理 */
+/** 高清雪花纹理（128×128，收紧雪晶核心避免模糊） */
 export function makeSnowTexture() {
-  return makeRadialTexture(64, [
+  return makeRadialTexture(128, [
     [0.0, 'rgba(255,255,255,1)'],
-    [0.3, 'rgba(255,248,238,0.72)'],
-    [0.65, 'rgba(255,240,224,0.18)'],
+    [0.22, 'rgba(255,250,242,0.86)'],
+    [0.52, 'rgba(255,244,230,0.22)'],
     [1.0, 'rgba(255,240,224,0)'],
   ]);
 }

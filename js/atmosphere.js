@@ -26,6 +26,7 @@ export class SceneAtmosphere {
 
     this.handleResize = () => this.resize();
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', () => setTimeout(this.handleResize, 120));
   }
 
   setTheme(themeId) {
@@ -35,11 +36,11 @@ export class SceneAtmosphere {
 
   resize() {
     if (!this.canvas || !this.ctx) return;
-    this.dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 1.5);
-    this.w = window.innerWidth;
-    this.h = window.innerHeight;
-    this.canvas.width = Math.max(1, Math.floor(this.w * this.dpr));
-    this.canvas.height = Math.max(1, Math.floor(this.h * this.dpr));
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.w = this.canvas.clientWidth || window.innerWidth;
+    this.h = this.canvas.clientHeight || window.innerHeight;
+    this.canvas.width = Math.max(1, Math.round(this.w * this.dpr));
+    this.canvas.height = Math.max(1, Math.round(this.h * this.dpr));
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (!this.particles.length) this.seed();
   }

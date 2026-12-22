@@ -83,33 +83,39 @@ class OneEuroFilter {
   }
 }
 
-async function fetchModelBuffer(url, onProgress) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`模型下载失败 HTTP ${res.status}`);
-  const total = Number(res.headers.get('content-length')) || 0;
-  if (!res.body || !total) {
-    const buf = await res.arrayBuffer();
+async function fetchModelBuffer(url, onProgress, timeoutMs = 18000) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    if (!res.ok) throw new Error(`模型下载失败 HTTP ${res.status}`);
+    const total = Number(res.headers.get('content-length')) || 0;
+    if (!res.body || !total) {
+      const buf = await res.arrayBuffer();
+      onProgress?.(100);
+      return new Uint8Array(buf);
+    }
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+      onProgress?.(Math.min(99, Math.round((loaded / total) * 100)));
+    }
+    const merged = new Uint8Array(loaded);
+    let offset = 0;
+    for (const ch of chunks) {
+      merged.set(ch, offset);
+      offset += ch.byteLength;
+    }
     onProgress?.(100);
-    return new Uint8Array(buf);
+    return merged;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let loaded = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    loaded += value.byteLength;
-    onProgress?.(Math.min(99, Math.round((loaded / total) * 100)));
-  }
-  const merged = new Uint8Array(loaded);
-  let offset = 0;
-  for (const ch of chunks) {
-    merged.set(ch, offset);
-    offset += ch.byteLength;
-  }
-  onProgress?.(100);
-  return merged;
 }
 
 export class GestureController {
@@ -153,6 +159,12 @@ export class GestureController {
 
     this.modelState = '未加载';
     this.lastErr = '';
+    this.activeDelegate = '';
+    this.inferErrorCount = 0;
+    this.cachedVision = null;
+    this.cachedMP = null;
+    this.cachedModelBytes = null;
+    this.lastPlayRetryAt = 0;
   }
 
   async requestCameraStream(facingMode) {
@@ -190,19 +202,30 @@ export class GestureController {
 
     if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       const msg = t('camHttpsRequired');
-      this.callbacks.onStatus(msg);
+      this.callbacks.onStatus(msg, 'blocked');
       this.callbacks.onCameraBlocked?.('insecure');
       return false;
     }
 
     if (!navigator.mediaDevices?.getUserMedia) {
       const msg = IS_INAPP_WEBVIEW ? t('camWebviewBlocked') : t('camUnsupported');
-      this.callbacks.onStatus(msg);
+      this.callbacks.onStatus(msg, 'blocked');
       this.callbacks.onCameraBlocked?.(IS_INAPP_WEBVIEW ? 'webview' : 'unsupported');
       return false;
     }
 
-    this.callbacks.onStatus(t('camOpening'));
+    // 预先确保 <video> 具备 iOS Safari 必需的四个内联静音属性
+    if (this.video) {
+      this.video.autoplay = true;
+      this.video.muted = true;
+      this.video.playsInline = true;
+      this.video.setAttribute('autoplay', '');
+      this.video.setAttribute('playsinline', '');
+      this.video.setAttribute('webkit-playsinline', '');
+      this.video.setAttribute('muted', '');
+    }
+
+    this.callbacks.onStatus(t('camOpening'), 'opening');
     try {
       this.stream = await this.requestCameraStream(this.facingMode);
     } catch (err) {
@@ -216,15 +239,17 @@ export class GestureController {
       } else if (name === 'NotReadableError') {
         msg = t('camBusy');
       }
-      this.callbacks.onStatus(msg);
+      this.callbacks.onStatus(msg, 'blocked');
       this.callbacks.onDiag(this.buildDiag(msg));
       this.callbacks.onCameraBlocked?.(IS_INAPP_WEBVIEW ? 'webview' : 'denied');
       return false;
     }
 
     this.video.srcObject = this.stream;
+    this.video.autoplay = true;
     this.video.muted = true;
     this.video.playsInline = true;
+    this.video.setAttribute('autoplay', '');
     this.video.setAttribute('playsinline', '');
     this.video.setAttribute('webkit-playsinline', '');
     this.video.setAttribute('muted', '');
@@ -254,7 +279,7 @@ export class GestureController {
     this.filterX.reset();
     this.filterY.reset();
     document.getElementById('gesture-status')?.classList.add('loading');
-    this.callbacks.onStatus(t('camModelLoading')(0));
+    this.callbacks.onStatus(t('camModelLoading')(0), 'loading');
     this.callbacks.onDiag(this.buildDiag('waiting model'));
 
     this.loop();
@@ -262,7 +287,7 @@ export class GestureController {
     const ok = await this.ensureModelLoaded();
     document.getElementById('gesture-status')?.classList.remove('loading');
     if (ok && this.running) {
-      this.callbacks.onStatus(t('camReadyStatus'));
+      this.callbacks.onStatus(t('camReadyStatus'), 'ready');
       this.callbacks.onToast?.(t('camReadyToast'), 3400);
     }
     return true;
@@ -286,16 +311,20 @@ export class GestureController {
           const modelBytes = await fetchModelBuffer(src.model, (pct) => {
             this.modelState = `model ${pct}%`;
             if (this.running) {
-              this.callbacks.onStatus(t('camModelLoading')(pct));
+              this.callbacks.onStatus(t('camModelLoading')(pct), 'loading');
               this.callbacks.onDiag(this.buildDiag());
             }
           });
 
+          this.cachedMP = MP;
+          this.cachedVision = vision;
+          this.cachedModelBytes = modelBytes;
+
           this.modelState = '初始化推理引擎…';
           this.callbacks.onDiag(this.buildDiag());
 
-          // 手机端优先 CPU Delegate（稳定且配合 320px 离屏画布速度很快，不和 Three.js 抢 WebGL）
-          const delegates = IS_MOBILE || IS_IOS ? ['CPU', 'GPU'] : ['GPU', 'CPU'];
+          // 优先尝试 GPU Delegate；移动端若 GPU 初始化失败或与 WebGL 冲突，自动优雅降级为 CPU Delegate
+          const delegates = IS_IOS ? ['CPU', 'GPU'] : ['GPU', 'CPU'];
           for (const delegate of delegates) {
             try {
               this.landmarker = await MP.HandLandmarker.createFromOptions(vision, {
@@ -305,26 +334,30 @@ export class GestureController {
                 },
                 runningMode: 'VIDEO',
                 numHands: 2,
-                minHandDetectionConfidence: 0.35,
-                minHandPresenceConfidence: 0.35,
-                minTrackingConfidence: 0.35,
+                minHandDetectionConfidence: 0.45,
+                minHandPresenceConfidence: 0.45,
+                minTrackingConfidence: 0.45,
               });
+              this.activeDelegate = delegate;
+              this.inferErrorCount = 0;
               this.modelState = `${delegate} 就绪 (${src.name})`;
               this.lastErr = '';
               this.callbacks.onDiag(this.buildDiag());
               return true;
             } catch (dErr) {
+              console.warn(`[gesture] ${delegate} delegate init failed, trying fallback:`, dErr);
               lastLoadErr = dErr;
             }
           }
         } catch (err) {
+          console.warn(`[gesture] source ${src.name} failed:`, err);
           lastLoadErr = err;
         }
       }
 
       this.modelState = 'failed';
       this.lastErr = lastLoadErr?.message || String(lastLoadErr);
-      this.callbacks.onStatus(t('camModelFail'));
+      this.callbacks.onStatus(t('camModelFail'), 'blocked');
       this.callbacks.onToast?.(t('camModelFail'), 4200);
       this.callbacks.onDiag(this.buildDiag());
       return false;
@@ -354,7 +387,33 @@ export class GestureController {
     }
     if (this.video) this.video.srcObject = null;
     if (this.wrapper) this.wrapper.classList.remove('active');
-    this.callbacks.onStatus(t('camStopped'));
+    this.callbacks.onStatus(t('camStopped'), 'stopped');
+  }
+
+  /** 若 GPU Delegate 运行期在部分安卓/iOS 机型抛出 WebGL 异常，热降级到 CPU Delegate 避免识别挂死 */
+  async fallbackToCpuDelegate() {
+    if (this.activeDelegate === 'CPU' || !this.cachedMP || !this.cachedVision || !this.cachedModelBytes) return;
+    try {
+      this.landmarker?.close?.();
+      this.landmarker = null;
+      this.landmarker = await this.cachedMP.HandLandmarker.createFromOptions(this.cachedVision, {
+        baseOptions: {
+          modelAssetBuffer: this.cachedModelBytes.slice(),
+          delegate: 'CPU',
+        },
+        runningMode: 'VIDEO',
+        numHands: 2,
+        minHandDetectionConfidence: 0.45,
+        minHandPresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+      this.activeDelegate = 'CPU';
+      this.inferErrorCount = 0;
+      this.modelState = 'CPU 降级就绪';
+      this.callbacks.onDiag(this.buildDiag());
+    } catch (e) {
+      console.warn('[gesture] CPU fallback failed:', e);
+    }
   }
 
   toggle() {
@@ -505,7 +564,12 @@ export class GestureController {
     if (now - this.lastInferAt < minInterval) return;
 
     if (!this.landmarker || !this.video) return;
-    if (this.video.readyState < 2 || !this.video.videoWidth || !this.video.videoHeight) return;
+    // iOS Safari 权限弹窗或前后台切换后可能暂停 video，检测并自动续播
+    if (this.video.paused && this.stream?.active && now - this.lastPlayRetryAt > 1200) {
+      this.lastPlayRetryAt = now;
+      this.video.play().catch(() => {});
+    }
+    if (this.video.readyState < 2 || this.video.videoWidth <= 0 || this.video.videoHeight <= 0) return;
     this.lastInferAt = now;
 
     // 1. 将当前视频帧绘制到 320px 离屏 2D 画布（兼容 iOS Safari 且大幅提速）
@@ -551,7 +615,7 @@ export class GestureController {
         this.drawSkeleton([], '');
         if (now - this.lastStatusUpdate > 1200) {
           this.lastStatusUpdate = now;
-          this.callbacks.onStatus(t('camRaiseHand'));
+          this.callbacks.onStatus(t('camRaiseHand'), 'ready');
         }
         this.callbacks.onDiag(this.buildDiag());
         return;
@@ -588,7 +652,7 @@ export class GestureController {
         this.victoryFrames = 0;
         this.heartFrames = Math.min(4, this.heartFrames + 1);
         STATE.hand.heartProgress = this.heartFrames / 4;
-        this.callbacks.onStatus(t('camHeartCharge')(Math.round(STATE.hand.heartProgress * 100)));
+        this.callbacks.onStatus(t('camHeartCharge')(Math.round(STATE.hand.heartProgress * 100)), 'detected');
         if (this.heartFrames >= 4 && now >= this.heartCooldownUntil && STATE.interactionEnabled) {
           this.heartCooldownUntil = now + 1800;
           this.heartFrames = 0;
@@ -669,13 +733,17 @@ export class GestureController {
 
       if (now - this.lastStatusUpdate > 450) {
         this.lastStatusUpdate = now;
-        this.callbacks.onStatus(t('camHandSeen')(info.extended));
+        this.callbacks.onStatus(t('camHandSeen')(info.extended), 'detected');
       }
 
       this.callbacks.onDiag(this.buildDiag(`ext=${info.extended} dx=${swipeDx.toFixed(2)}`));
     } catch (err) {
       this.lastErr = err?.message || String(err);
+      this.inferErrorCount++;
       this.callbacks.onDiag(this.buildDiag());
+      if (this.activeDelegate === 'GPU' && this.inferErrorCount >= 3) {
+        this.fallbackToCpuDelegate();
+      }
     }
   }
 }

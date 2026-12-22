@@ -19,17 +19,25 @@ function easeInOutCubic(t) {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-/** 预渲染柔和径向光点精灵（每帧零 createRadialGradient 调用，帧率极稳） */
-function makeGlowSprite(r, g, b, size = 64) {
+/** 预渲染高清锐利星核光点精灵（128~256px，收紧高亮核心边缘避免整屏发雾，每帧零梯度创建） */
+function makeGlowSprite(r, g, b, size = 128, softHalo = false) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
   const half = size * 0.5;
   const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-  grad.addColorStop(0, `rgba(${r},${g},${b},1)`);
-  grad.addColorStop(0.28, `rgba(${r},${g},${b},0.55)`);
-  grad.addColorStop(0.65, `rgba(${r},${g},${b},0.14)`);
-  grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  if (softHalo) {
+    grad.addColorStop(0, `rgba(255,252,240,1)`);
+    grad.addColorStop(0.16, `rgba(${r},${g},${b},0.82)`);
+    grad.addColorStop(0.45, `rgba(${r},${g},${b},0.22)`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  } else {
+    grad.addColorStop(0, `rgba(255,255,255,1)`);
+    grad.addColorStop(0.14, `rgba(${r},${g},${b},0.92)`);
+    grad.addColorStop(0.36, `rgba(${r},${g},${b},0.32)`);
+    grad.addColorStop(0.68, `rgba(${r},${g},${b},0.06)`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   return c;
@@ -62,14 +70,14 @@ export class EffectsEngine {
     this.fpsFrames = 0;
     this.fpsAccum = 0;
 
-    // 预渲染光点缓存
+    // 预渲染高清粒子精灵缓存（128×128 / 256×256，核心锐利清透）
     this.sprites = {
-      gold: makeGlowSprite(255, 224, 152, 64),
-      warm: makeGlowSprite(255, 174, 108, 64),
-      pink: makeGlowSprite(255, 184, 206, 64),
-      white: makeGlowSprite(255, 250, 244, 64),
-      ice: makeGlowSprite(186, 222, 255, 64),
-      amber: makeGlowSprite(255, 192, 112, 96),
+      gold: makeGlowSprite(255, 224, 152, 128),
+      warm: makeGlowSprite(255, 174, 108, 128),
+      pink: makeGlowSprite(255, 184, 206, 128),
+      white: makeGlowSprite(255, 250, 244, 128),
+      ice: makeGlowSprite(186, 222, 255, 128),
+      amber: makeGlowSprite(255, 192, 112, 256, true),
     };
 
     // 低频手势/指针坐标 → 高频渲染低阻尼平滑目标
@@ -117,13 +125,15 @@ export class EffectsEngine {
 
   resize() {
     if (!this.canvas || !this.ctx) return;
-    // 严格锁定 DPR ≤ 1.5，防止高分屏手机过热掉帧
-    this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    this.w = window.innerWidth;
-    this.h = window.innerHeight;
-    this.canvas.width = Math.max(1, Math.floor(this.w * this.dpr));
-    this.canvas.height = Math.max(1, Math.floor(this.h * this.dpr));
+    // 物理像素比上限恢复至 2，兼顾手机 Retina 2x/3x 与桌面高分屏锐利度
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.w = this.canvas.clientWidth || window.innerWidth;
+    this.h = this.canvas.clientHeight || window.innerHeight;
+    this.canvas.width = Math.max(1, Math.round(this.w * this.dpr));
+    this.canvas.height = Math.max(1, Math.round(this.h * this.dpr));
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'high';
     this.rebuildBackground();
   }
 
@@ -706,8 +716,10 @@ export class EffectsEngine {
     ctx.lineWidth = 1.25;
     ctx.strokeRect(-cardW * 0.5 + 0.6, -cardH * 0.5 + 0.6, cardW - 1.2, cardH - 1.2);
 
-    // 照片内容
+    // 照片内容（开启高质量双三次重采样，特写放大边缘锐利无锯齿）
     if (ph.loaded && ph.img) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(ph.img, -photoW * 0.5, -cardH * 0.5 + padTop, photoW, photoH);
     } else {
       ctx.fillStyle = '#2a1820';
