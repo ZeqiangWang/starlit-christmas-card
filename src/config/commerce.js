@@ -19,12 +19,12 @@ export const COMMERCE_CONFIG = {
   // ★ 部署上线后的正式 HTTPS 域名（末尾不要加斜杠）
   SITE_BASE_URL: 'https://zeqiangwang.github.io/starlit-christmas-card',
 
-  // ── 1. 中国区收款（¥5 人民币 · 微信 / 支付宝 · 爱发电官方主页）──────
-  CN_PAY_URL: 'https://ifdian.net/a/starlitcard',
-  CN_PRICE: '¥5',
+  // ── 1. 中国区收款（¥4.99 人民币 · 微信 / 支付宝 · 爱发电官方商品直链）──────
+  CN_PAY_URL: 'https://ifdian.net/item/ea55966efdd311f1b92a52540083324c',
+  CN_PRICE: '¥4.99',
   CN_ORIGINAL_PRICE: '¥19.9',
   CN_PRICE_NOTE: '圣诞特惠 · 一次解锁永久有效 · 含 12 张照片与微信/邮件分享',
-  CN_PAY_PLATFORM: '立即支付 ¥5 获取兑换码（微信 / 支付宝）',
+  CN_PAY_PLATFORM: '立即支付 ¥4.99 获取兑换码（微信 / 支付宝）',
 
   // ── 2. 欧洲区收款（€1.99 欧元 · 银行卡 / Apple Pay / SEPA / PayPal）──
   // 替换为你自己的 Stripe Payment Link / Lemon Squeezy / Gumroad 欧元收款链接：
@@ -53,16 +53,16 @@ export const COMMERCE_CONFIG = {
   PRICING: {
     CNY: {
       code: 'CNY',
-      tabLabel: '¥5 人民币',
-      price: '¥5',
+      tabLabel: '¥4.99 人民币',
+      price: '¥4.99',
       origPrice: '¥19.9',
       payUrlKey: 'CN_PAY_URL',
       noteKey: 'CN_PRICE_NOTE',
       cta: {
-        zh: '前往爱发电支付 ¥5（微信 / 支付宝）',
-        en: 'Pay ¥5 CNY (Alipay / WeChat)',
-        fr: 'Payer ¥5 CNY',
-        es: 'Pagar ¥5 CNY',
+        zh: '前往爱发电支付 ¥4.99（微信 / 支付宝）',
+        en: 'Pay ¥4.99 CNY (Alipay / WeChat)',
+        fr: 'Payer ¥4.99 CNY',
+        es: 'Pagar ¥4.99 CNY',
       },
       methods: {
         zh: '支持 微信支付 · 支付宝 · 自动发码',
