@@ -128,9 +128,9 @@ export const COMMERCE_CONFIG = {
   // 单张贺卡支持的最大照片数量
   MAX_PHOTOS: 12,
 
-  // Cloudinary 免费无签名图床配置（可选，配置后 12 张自定义图跨设备秒同步）
-  CLOUDINARY_CLOUD_NAME: '',
-  CLOUDINARY_UPLOAD_PRESET: '',
+  // Cloudinary 免费无签名图床配置（已接入，支持 12 张自定义高清照片跨设备秒同步）
+  CLOUDINARY_CLOUD_NAME: 'yus54uvd',
+  CLOUDINARY_UPLOAD_PRESET: 'starlit_cards',
 
   // Email 直接发送信封配置（可选，不配置也可直接一键唤起系统邮箱 / Gmail 发信）
   EMAILJS_SERVICE_ID: '',
