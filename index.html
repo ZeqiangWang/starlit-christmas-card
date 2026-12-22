@@ -1,16 +1,64 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#08050d" />
-    <title>星光圣诞贺卡 · 手势互动定制模板</title>
+    <meta name="theme-color" content="#0d0408" />
+    <title>Send a Touch of Christmas Magic · Wax-Sealed Interactive 3D Card</title>
+    <meta
+      name="description"
+      content="Craft a wax-sealed interactive Christmas card with hand-gesture snowfall, a glowing 38,000-star tree & starry magic — ready to share on WhatsApp in 30 seconds."
+    />
+
+    <!-- ======================================================================
+         ★ OpenGraph & Twitter Card (WhatsApp / iMessage / Telegram / WeChat)
+         上线绑定自定义域名或 Vercel 后，请把下面 og:image 与 og:url 中的域名前缀替换为你的正式 HTTPS 域名！
+         (WhatsApp requires an absolute HTTPS URL; cover image is 1200x630px, < 100KB)
+         ====================================================================== -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Starlit Card" />
+    <meta property="og:title" content="You've received a wax-sealed Christmas card ✨" />
+    <meta
+      property="og:description"
+      content="Tap to break the seal and unlock an interactive holiday surprise — hand-gesture snowfall, a glowing 3D tree & starry magic."
+    />
+    <meta
+      property="og:url"
+      content="https://zeqiangwang.github.io/starlit-christmas-card/"
+    />
+    <meta
+      property="og:image"
+      content="https://zeqiangwang.github.io/starlit-christmas-card/public/og-cover.jpg"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="You've received a wax-sealed Christmas card ✨" />
+    <meta
+      name="twitter:description"
+      content="Tap to break the seal and unlock an interactive holiday surprise."
+    />
+    <meta
+      name="twitter:image"
+      content="https://zeqiangwang.github.io/starlit-christmas-card/public/og-cover.jpg"
+    />
+
+    <!-- 英文复古衬线 & 手写体（离线时优雅回退至 Georgia / 宋体） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
+
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d0714'/%3E%3Cpath d='M16 4l3.1 7.5L27 12.4l-5.9 5.1 1.9 8L16 21.1l-7 4.4 1.9-8L5 12.4l7.9-.9z' fill='%23ffd98a'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316060c'/%3E%3Cpath d='M16 4l3.1 7.5L27 12.4l-5.9 5.1 1.9 8L16 21.1l-7 4.4 1.9-8L5 12.4l7.9-.9z' fill='%23ffd98a'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="./css/style.css" />
     <script type="importmap">
@@ -22,14 +70,14 @@
       }
     </script>
   </head>
-  <body data-theme="roseGold">
+  <body data-theme="classicRed">
     <!-- file:// 协议守卫 -->
     <script>
       (function () {
         if (location.protocol !== 'file:') return;
         const box = document.createElement('div');
         box.style.cssText =
-          'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#08050d;color:#fff6e6;padding:24px;font-family:"Microsoft YaHei",system-ui,sans-serif;';
+          'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#0d0408;color:#fff6e6;padding:24px;font-family:"Microsoft YaHei",system-ui,sans-serif;';
         box.innerHTML =
           '<div style="max-width:480px;padding:28px;border-radius:18px;border:1px solid rgba(255,217,138,.3);background:rgba(24,14,24,.95);line-height:1.85">' +
           '<h2 style="margin:0 0 10px;color:#ffd98a;font-size:20px">请通过本地服务或 HTTPS 网址打开</h2>' +
@@ -37,270 +85,563 @@
           '<ol style="margin:0;padding-left:20px;font-size:14px">' +
           '<li>Windows 用户：双击项目目录中的 <code>start.bat</code></li>' +
           '<li>其他系统：运行 <code>python serve.py</code> 后访问 <code>http://127.0.0.1:8788</code></li>' +
-          '<li>手机端使用摄像头：部署到 HTTPS 站点（如 GitHub Pages / Cloudflare Pages / Vercel）</li>' +
+          '<li>手机端使用摄像头：部署到 HTTPS 站点（GitHub Pages / Vercel）</li>' +
           '</ol></div>';
         document.addEventListener('DOMContentLoaded', () => document.body.appendChild(box));
       })();
     </script>
 
-    <!-- 3D 画布 & 烟花叠加层 -->
-    <div id="canvas-container"></div>
-    <canvas id="fireworks-canvas"></canvas>
+    <!-- 严格单特效互斥画布层：3D 星光圣诞树/银河系 (#canvas-container) 与 2D 轻量化特效 (#scene-canvas) 永不同时运行 -->
+    <div id="canvas-container" class="stage-layer"></div>
+    <canvas id="fireworks-canvas" class="stage-layer"></canvas>
+    <canvas id="scene-canvas" class="stage-layer"></canvas>
+    <div id="hand-cursor" class="hand-cursor" aria-hidden="true"></div>
 
-    <!-- 右上角快捷控制 -->
-    <div id="top-controls">
-      <button type="button" id="btn-bgm" class="icon-btn" title="开关音乐" aria-label="开关音乐">♫</button>
-      <button type="button" id="btn-hide" class="icon-btn" title="隐藏界面（快捷键 H）" aria-label="沉浸模式">✦</button>
-    </div>
-
-    <!-- 主 HUD -->
-    <div id="ui-layer">
-      <header class="hero-head">
-        <h1 id="main-title">Merry Christmas</h1>
-        <p id="main-subtitle">写给亲爱的你 · 愿今夜星光落满掌心</p>
-        <div class="status-row">
-          <div id="gesture-status" class="status-pill">🎄 星光圣诞树 · 天空之城</div>
-          <div id="music-badge" class="status-pill" title="点击开关背景轻音乐" style="cursor: pointer">♫ 圣诞树 · 天空之城</div>
-          <button type="button" id="heart-hint" class="heart-hint">💗 比心 · 烟花与记忆照片</button>
+    <!-- ======================================================================
+         视图 1：默认首页（海外优先英文展示、4 语言切换、12 张照片管理、邮件发送与商业解锁）
+         ====================================================================== -->
+    <main id="landing-view" class="landing-view">
+      <header class="ld-topbar">
+        <div class="ld-logo">✦ Starlit Card</div>
+        <div class="lang-bar">
+          <button type="button" class="lang-toggle-btn ld-lang-quick" aria-label="Quick Switch EN/ZH">中文</button>
+          <div class="lang-chips" role="group" aria-label="Language">
+            <button type="button" class="lang-chip active" data-lang="en">EN</button>
+            <button type="button" class="lang-chip" data-lang="zh">中文</button>
+            <button type="button" class="lang-chip" data-lang="fr">FR</button>
+            <button type="button" class="lang-chip" data-lang="es">ES</button>
+          </div>
         </div>
       </header>
 
-      <div class="bottom-stack">
-        <p id="blessing-line" title="点击切换下一句祝福">愿你所遇皆温柔，所念皆有回响。</p>
-        <nav class="dock" aria-label="贺卡互动菜单">
-          <button type="button" id="dock-tree" class="dock-btn active">🎄 圣诞树</button>
-          <button type="button" id="dock-galaxy" class="dock-btn">✊ 银河系</button>
-          <button type="button" id="dock-memories" class="dock-btn">💗 回忆照片</button>
-          <button type="button" id="dock-photos" class="dock-btn">🖼️ 上传照片</button>
-          <button type="button" id="dock-letter" class="dock-btn">💌 信件</button>
-          <button type="button" id="dock-wishes" class="dock-btn">🌠 愿望</button>
-          <button type="button" id="dock-camera" class="dock-btn">📷 手势</button>
-          <button type="button" id="dock-studio" class="dock-btn">⚙️ 定制</button>
-        </nav>
+      <div class="ld-container">
+        <!-- 左侧：品牌展示与免费演示体验 -->
+        <section class="ld-hero">
+          <span id="ld-badge" class="welcome-badge">INTERACTIVE 3D WAX-SEALED CHRISTMAS CARD</span>
+          <h1 id="ld-heading" class="ld-heading">Send a Touch of Christmas Magic</h1>
+          <p id="ld-desc" class="ld-desc">
+            Craft a wax-sealed interactive card with hand-gesture snowfall &amp; tree magic — ready to share on WhatsApp in 30 seconds.
+          </p>
+
+          <div class="ld-demo-box">
+            <button type="button" id="ld-demo-btn" class="btn-primary ld-demo-btn">✨ Preview the Magic Live</button>
+            <p id="ld-demo-note" class="ld-demo-note">
+              Break the wax seal → Reveal the foil letter → Control 38,000 stars by hand
+            </p>
+          </div>
+
+          <div class="ld-feature-pills">
+            <span id="ld-pill-1">🕯️ Hand-Poured Wax Seal</span>
+            <span id="ld-pill-2">🎄 38k Starlight Tree</span>
+            <span id="ld-pill-3">🌌 Hand-Gesture Galaxy</span>
+            <span id="ld-pill-4">🎆 Heart Fireworks</span>
+          </div>
+        </section>
+
+        <!-- 右侧：专属贺卡定制表单 & 商业解锁区 -->
+        <section class="ld-form-card">
+          <div class="ld-form-head">
+            <h2 id="ld-form-heading">Craft Your Bespoke Holiday Card</h2>
+            <p id="ld-form-sub">Choose a winter scene, write from the heart, and share a permanent keepsake link.</p>
+          </div>
+
+          <div class="ld-form-body">
+            <!-- 4 套完整冬日场景选择器 -->
+            <div class="ld-field">
+              <label id="lbl-theme">Winter Scene &amp; Wax Seal</label>
+              <div class="ld-theme-grid">
+                <button type="button" class="ld-theme-btn active" data-theme="classicRed">
+                  <span class="swatch sw-red"></span>
+                  <span class="th-meta">
+                    <strong id="th-name-classicRed">Classic Fireside</strong>
+                    <small id="th-sub-classicRed">Burgundy Velvet · Gold Tree Seal</small>
+                  </span>
+                </button>
+                <button type="button" class="ld-theme-btn" data-theme="emeraldGold">
+                  <span class="swatch sw-green"></span>
+                  <span class="th-meta">
+                    <strong id="th-name-emeraldGold">Nordic Pine</strong>
+                    <small id="th-sub-emeraldGold">Emerald Linen · Snowflake Seal</small>
+                  </span>
+                </button>
+                <button type="button" class="ld-theme-btn" data-theme="midnightSilver">
+                  <span class="swatch sw-blue"></span>
+                  <span class="th-meta">
+                    <strong id="th-name-midnightSilver">Midnight Aurora</strong>
+                    <small id="th-sub-midnightSilver">Midnight Navy · Starburst Seal</small>
+                  </span>
+                </button>
+                <button type="button" class="ld-theme-btn" data-theme="roseGoldSnow">
+                  <span class="swatch sw-rose"></span>
+                  <span class="th-meta">
+                    <strong id="th-name-roseGoldSnow">Rose Gold Snow</strong>
+                    <small id="th-sub-roseGoldSnow">Blush Silk · Rose Heart Seal</small>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div class="ld-row">
+              <div class="ld-field">
+                <label id="lbl-to" for="inp-to">Recipient (To)</label>
+                <input id="inp-to" type="text" maxlength="48" autocomplete="off" />
+              </div>
+              <div class="ld-field">
+                <label id="lbl-from" for="inp-from">Sender (From)</label>
+                <input id="inp-from" type="text" maxlength="48" autocomplete="off" />
+              </div>
+            </div>
+
+            <!-- 一键场景祝福填充模板 -->
+            <div class="ld-field">
+              <label id="lbl-templates">Quick Inspiration</label>
+              <div class="ld-tpl-bar">
+                <button type="button" class="ld-tpl-btn" data-tpl="romantic">💕 Romantic / Long-Distance</button>
+                <button type="button" class="ld-tpl-btn" data-tpl="friend">🥂 Best Friend</button>
+                <button type="button" class="ld-tpl-btn" data-tpl="family">🏡 Family</button>
+                <button type="button" class="ld-tpl-btn" data-tpl="warm">✨ Warm Wishes</button>
+              </div>
+            </div>
+
+            <div class="ld-field">
+              <div class="ld-label-row">
+                <label id="lbl-msg" for="inp-msg">Your Holiday Message</label>
+                <span id="msg-char-count" class="ld-char-count">0 / 300 recommended</span>
+              </div>
+              <textarea id="inp-msg" rows="4" maxlength="600"></textarea>
+            </div>
+
+            <!-- 轻量选填：邮戳标签 & 顶部节日徽标 -->
+            <div class="ld-row">
+              <div class="ld-field">
+                <label id="lbl-postmark" for="inp-postmark">Postmark Label (Optional)</label>
+                <input id="inp-postmark" type="text" maxlength="44" autocomplete="off" />
+              </div>
+              <div class="ld-field">
+                <label id="lbl-header-style" for="inp-header-style">Card Header Crest</label>
+                <select id="inp-header-style">
+                  <option value="mc">Merry Christmas</option>
+                  <option value="hm">A Little Holiday Magic</option>
+                  <option value="sd">Special Delivery</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 默认主特效 & 圣诞氛围音乐选择（同步写入 ?card= 链接） -->
+            <div class="ld-row">
+              <div class="ld-field">
+                <label id="lbl-effect" for="inp-effect-style">Opening Magic Effect</label>
+                <select id="inp-effect-style">
+                  <option value="starlight">🎄 3D Starlit Tree &amp; Galaxy</option>
+                  <option value="timeCapsule">⏳ Time Capsule (Photos)</option>
+                  <option value="fireworks">🎆 Slow-Motion Fireworks</option>
+                  <option value="lanterns">🏮 Warm Lanterns &amp; Snow</option>
+                </select>
+              </div>
+              <div class="ld-field">
+                <label id="lbl-music" for="inp-bgm-style">Holiday Music Atmosphere</label>
+                <select id="inp-bgm-style">
+                  <option value="skyCity">🎹 Castle in the Sky (Auto)</option>
+                  <option value="canon">🌌 Canon in D</option>
+                  <option value="eternalMoment">💗 Eternal Moment (Piano)</option>
+                  <option value="musicBox">🎵 Warm Music Box</option>
+                  <option value="winterPiano">🎹 Winter Piano</option>
+                  <option value="cozyBells">🔔 Cozy Bells</option>
+                  <option value="off">🔇 Silent</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="ld-field">
+              <label id="lbl-card-lang" for="inp-card-lang">Recipient Card Language</label>
+              <select id="inp-card-lang">
+                <option value="en">English Card</option>
+                <option value="zh">中文贺卡 (Chinese)</option>
+                <option value="fr">Carte en Français</option>
+                <option value="es">Tarjeta en Español</option>
+              </select>
+            </div>
+
+            <!-- 12 张圣诞照片回忆管理区（支持拖拽 / 多选上传 / 单张删除 / 清空 / 恢复示例） -->
+            <div class="ld-field ld-photo-section">
+              <div class="ld-label-row">
+                <label id="lbl-photos">Holiday Photos</label>
+                <span id="ld-photo-count" class="ld-photo-count">5 / 12</span>
+              </div>
+              <div id="ld-photo-drop" class="ld-photo-drop">
+                <p id="ld-photo-drop-hint" class="ld-photo-drop-hint">
+                  Drop photos here, or tap to pick from gallery (max 12 · auto-compressed)
+                </p>
+                <div class="ld-photo-toolbar">
+                  <button type="button" id="ld-photo-add-btn" class="btn-ghost ld-mini-btn">＋ Add Photos</button>
+                  <button type="button" id="ld-photo-restore-btn" class="btn-ghost ld-mini-btn">Restore Samples</button>
+                  <button type="button" id="ld-photo-clear-btn" class="btn-ghost ld-mini-btn subtle">Clear All</button>
+                </div>
+                <input type="file" id="ld-photo-input" accept="image/*" multiple hidden />
+              </div>
+              <div id="ld-photo-progress" class="upload-progress" hidden>
+                <div class="upload-progress-track"><div id="ld-photo-progress-fill" class="upload-progress-fill"></div></div>
+                <span id="ld-photo-progress-text" class="upload-progress-text">Uploading…</span>
+              </div>
+              <div id="ld-photo-grid" class="ld-photo-grid"></div>
+              <p id="ld-photo-cloud-note" class="ld-photo-cloud-note"></p>
+            </div>
+
+            <div id="unlocked-pill" class="unlocked-pill" hidden></div>
+            <button type="button" id="btn-generate-card" class="btn-primary ld-submit-btn">
+              🔒 Unlock Your Personal Link
+            </button>
+
+            <!-- 解锁后展示生成的专属链接、转发与 Email 直接发送信封 -->
+            <div id="generated-box" class="generated-box" hidden>
+              <div id="res-title" class="res-title">🎉 Your Wax-Sealed Card Link Is Ready</div>
+              <input id="generated-url" class="res-url-input" type="text" readonly />
+              <div class="res-actions">
+                <button type="button" id="btn-copy-link" class="btn-primary">📋 Copy Card Link</button>
+                <button type="button" id="btn-share-wa" class="btn-ghost">Share on WhatsApp</button>
+                <button type="button" id="btn-share-wx" class="btn-ghost">Copy Invite Text</button>
+                <button type="button" id="btn-preview-mine" class="btn-ghost">💌 Preview My Card</button>
+              </div>
+
+              <!-- Module 6：Email 直接发送信封面板 -->
+              <div class="email-send-box">
+                <div id="email-sec-title" class="email-sec-title">✉️ Send Wax-Sealed Envelope via Email</div>
+                <div class="email-row">
+                  <input id="inp-email-to" type="email" placeholder="Recipient email (e.g. emily@example.com)" autocomplete="email" />
+                  <button type="button" id="btn-send-email" class="btn-primary email-btn">Send Envelope</button>
+                  <button type="button" id="btn-open-gmail" class="btn-ghost email-btn">Open in Gmail</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- 付费解锁弹窗（支持 ¥4.99 CNY / €1.99 EUR / $1.99 USD 三币种切换 + SHA-256 卡密验证） -->
+    <div id="modal-unlock" class="modal-backdrop">
+      <div class="modal-panel unlock-panel">
+        <div class="modal-head">
+          <h3 id="pay-title">Unlock Your Personal Link</h3>
+          <button type="button" class="modal-close" aria-label="Close">×</button>
+        </div>
+        <p id="pay-desc" class="pay-desc"></p>
+
+        <!-- 三币种快速切换：人民币 ¥4.99 / 欧元 €1.99 / 美元 $1.99 -->
+        <div class="pay-currency-tabs" role="tablist" aria-label="Currency">
+          <button type="button" class="pay-curr-tab" data-currency="CNY">¥5 人民币</button>
+          <button type="button" class="pay-curr-tab" data-currency="EUR">€1.99 EUR</button>
+          <button type="button" class="pay-curr-tab active" data-currency="USD">$1.99 USD</button>
+        </div>
+
+        <div class="pay-price-card">
+          <div class="pay-price-row">
+            <span id="pay-price" class="pay-price">$1.99</span>
+            <span id="pay-orig-price" class="pay-orig">$5.99</span>
+          </div>
+          <p id="pay-note" class="pay-note"></p>
+          <a id="pay-buy-link" class="btn-primary pay-buy-btn" href="https://www.lemonsqueezy.com/" target="_blank" rel="noopener">
+            Pay $1.99 · Get Access Code
+          </a>
+          <div id="pay-methods" class="pay-methods">Apple Pay · Google Pay · Card · Instant Unlock</div>
+        </div>
+
+        <div class="pay-divider"></div>
+
+        <div class="pay-code-box">
+          <label id="pay-code-lbl" for="inp-access-code">Have an access code?</label>
+          <div class="pay-code-row">
+            <input id="inp-access-code" type="text" placeholder="Enter access code" autocomplete="off" />
+            <button type="button" id="btn-verify-code" class="btn-primary">Unlock Link</button>
+          </div>
+          <div id="pay-error" class="pay-error" role="alert"></div>
+        </div>
       </div>
     </div>
 
-    <!-- 比心识别进度环 & 手势反馈浮标 -->
-    <div id="heart-progress" aria-hidden="true">💗</div>
-    <div id="gesture-fx" aria-hidden="true"></div>
+    <!-- ======================================================================
+         视图 2：收件人模式三幕剧（高质感手工信封 + 逼真有机火漆 + 4 套动态场景 + 烫金贺卡）
+         ====================================================================== -->
+    <div id="recipient-stage" class="recipient-stage" data-act="envelope" data-theme="classicRed">
+      <!-- 4 套专属冬日场景轻量化 2D 动态氛围画布 -->
+      <canvas id="env-atmosphere-canvas" class="env-atmosphere-canvas" aria-hidden="true"></canvas>
 
-    <!-- 镜像摄像头实时画面 + 透明手部骨架叠加层（含手机翻转前后摄按钮） -->
+      <!-- 拆封轻音效静音开关 -->
+      <button type="button" id="env-mute-btn" class="env-mute-btn" title="Toggle unsealing sound" aria-label="Toggle unsealing sound">🔔</button>
+
+      <!-- 第一幕：高质感手工棉纸 3D 圣诞火漆信封 -->
+      <section class="act-envelope-wrap" aria-label="Wax-Sealed Christmas Envelope">
+        <div class="env-header-meta">
+          <span id="env-for-label" class="env-for-label">Specially Sealed For</span>
+          <div id="env-to-name" class="env-to-name">Dearest You</div>
+        </div>
+
+        <div id="wax-envelope" class="wax-envelope">
+          <!-- 信封背面与内部衬纸 -->
+          <div class="env-back">
+            <div class="env-foil-frame" aria-hidden="true"></div>
+            <div class="env-cavity-liner" aria-hidden="true"></div>
+          </div>
+
+          <!-- 拆封时从信封口逸出的温暖柔光 -->
+          <div class="env-open-glow" aria-hidden="true"></div>
+
+          <!-- 即将优雅升起的烫金艺术贺卡一角 -->
+          <div class="env-letter-peek">
+            <div class="env-peek-border">
+              <span id="env-peek-title">Merry Christmas</span>
+            </div>
+          </div>
+
+          <!-- 信封前口袋（手工折叠层次 + 烫金压纹细边 + 棉纸肌理） -->
+          <div class="env-pocket">
+            <div class="env-pocket-left" aria-hidden="true"></div>
+            <div class="env-pocket-right" aria-hidden="true"></div>
+            <div class="env-pocket-bottom" aria-hidden="true"></div>
+            <div class="env-foil-frame" aria-hidden="true"></div>
+            <svg class="env-pocket-foil" viewBox="0 0 360 234" preserveAspectRatio="none" aria-hidden="true">
+              <polyline points="2,2 180,130 358,2" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.55" />
+              <line x1="12" y1="222" x2="348" y2="222" stroke="currentColor" stroke-width="0.9" opacity="0.35" />
+            </svg>
+          </div>
+
+          <!-- 3D 双面信封翻盖（正面棉纸烫金 + 背面翻开后展示精美内衬图案） -->
+          <div class="env-flap">
+            <div class="env-flap-front">
+              <svg class="env-flap-foil" viewBox="0 0 360 144" preserveAspectRatio="none" aria-hidden="true">
+                <polyline points="8,4 180,136 352,4" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.65" />
+                <polyline points="18,4 180,126 342,4" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.38" />
+              </svg>
+            </div>
+            <div class="env-flap-liner" aria-hidden="true"></div>
+          </div>
+
+          <!-- 逼真手倒融化感立体火漆印章（Organic Wax Seal） -->
+          <button type="button" id="wax-seal-btn" class="wax-seal-btn" aria-label="Tap the Wax Seal to Open">
+            <span class="wax-halo-ring" aria-hidden="true"></span>
+            <span class="wax-idle-dust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <svg class="wax-seal-svg" viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <radialGradient id="waxBodyGrad" cx="34%" cy="28%" r="72%">
+                  <stop offset="0%" stop-color="var(--wax-hi)" />
+                  <stop offset="52%" stop-color="var(--wax-mid)" />
+                  <stop offset="88%" stop-color="var(--wax-deep)" />
+                  <stop offset="100%" stop-color="var(--wax-edge)" />
+                </radialGradient>
+                <radialGradient id="waxWellGrad" cx="62%" cy="66%" r="68%">
+                  <stop offset="0%" stop-color="var(--wax-hi)" stop-opacity="0.55" />
+                  <stop offset="58%" stop-color="var(--wax-mid)" stop-opacity="0.88" />
+                  <stop offset="100%" stop-color="var(--wax-edge)" stop-opacity="0.96" />
+                </radialGradient>
+                <linearGradient id="waxGloss" x1="15%" y1="10%" x2="85%" y2="85%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52" />
+                  <stop offset="42%" stop-color="#ffffff" stop-opacity="0.06" />
+                  <stop offset="100%" stop-color="#000000" stop-opacity="0.24" />
+                </linearGradient>
+                <linearGradient id="waxEmblemMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="var(--wax-emblem-hi)" />
+                  <stop offset="55%" stop-color="var(--wax-emblem-mid)" />
+                  <stop offset="100%" stop-color="var(--wax-emblem-lo)" />
+                </linearGradient>
+              </defs>
+
+              <!-- 不规则自然融化外缘（手工倒蜡质感与微滴垂感） -->
+              <path
+                class="wax-blob-outer"
+                d="M61,6 C73,5 85,10 95,18 C105,26 113,38 113,52 C113,64 110,75 104,85 C100,93 96,103 86,108 C76,113 65,111 54,113 C42,115 29,110 21,100 C13,90 7,78 7,64 C7,51 10,37 18,26 C26,15 39,9 51,7 C54,6.5 58,6 61,6 Z"
+                fill="url(#waxBodyGrad)"
+              />
+              <!-- 半透明釉面光泽层 -->
+              <path
+                d="M61,6 C73,5 85,10 95,18 C105,26 113,38 113,52 C113,64 110,75 104,85 C100,93 96,103 86,108 C76,113 65,111 54,113 C42,115 29,110 21,100 C13,90 7,78 7,64 C7,51 10,37 18,26 C26,15 39,9 51,7 Z"
+                fill="url(#waxGloss)"
+              />
+              <!-- 立体隆起的蜡环唇缘 -->
+              <circle cx="60" cy="60" r="41" fill="none" stroke="var(--wax-hi)" stroke-width="5.5" opacity="0.5" />
+              <circle cx="60" cy="60" r="38" fill="url(#waxWellGrad)" stroke="var(--wax-edge)" stroke-width="1.6" />
+              <!-- 内压花细金环 -->
+              <circle cx="60" cy="60" r="33" fill="none" stroke="url(#waxEmblemMetal)" stroke-width="1.15" stroke-dasharray="2.4 2.4" opacity="0.82" />
+              <!-- 左上角融蜡高光月牙 -->
+              <path d="M27,42 C32,26 47,17 65,18" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" opacity="0.45" />
+
+              <!-- 主题浮雕金属徽章 1：Classic Fireside 圣诞树 -->
+              <g class="wax-emblem-group active" data-emblem="tree" fill="url(#waxEmblemMetal)" stroke="url(#waxEmblemMetal)" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M60,31 L62.2,36.2 L67.8,36.6 L63.5,40 L64.8,45.2 L60,42.3 L55.2,45.2 L56.5,40 L52.2,36.6 L57.8,36.2 Z" stroke="none" />
+                <polygon points="60,44 71,57 65.5,57 75,69 68,69 78,81 42,81 52,69 45,69 54.5,57 49,57" fill="url(#waxEmblemMetal)" stroke-width="1.2" />
+                <rect x="57" y="81" width="6" height="7" rx="1.2" stroke="none" />
+              </g>
+
+              <!-- 主题浮雕金属徽章 2：Nordic Pine 雪花 -->
+              <g class="wax-emblem-group" data-emblem="snowflake" fill="none" stroke="url(#waxEmblemMetal)" stroke-width="2.5" stroke-linecap="round">
+                <line x1="60" y1="34" x2="60" y2="86" />
+                <line x1="37.5" y1="47" x2="82.5" y2="73" />
+                <line x1="82.5" y1="47" x2="37.5" y2="73" />
+                <polyline points="53.5,40.5 60,46.5 66.5,40.5" />
+                <polyline points="53.5,79.5 60,73.5 66.5,79.5" />
+                <polyline points="41.5,55.5 48.5,53.5 45.5,46" />
+                <polyline points="78.5,64.5 71.5,66.5 74.5,74" />
+                <polyline points="74.5,46 71.5,53.5 78.5,55.5" />
+                <polyline points="45.5,74 48.5,66.5 41.5,64.5" />
+                <circle cx="60" cy="60" r="5" fill="url(#waxEmblemMetal)" stroke="none" />
+              </g>
+
+              <!-- 主题浮雕金属徽章 3：Midnight Aurora 星芒 -->
+              <g class="wax-emblem-group" data-emblem="star" fill="url(#waxEmblemMetal)" stroke="url(#waxEmblemMetal)" stroke-linecap="round">
+                <path d="M60,32 L64.5,54 L86,60 L64.5,66 L60,88 L55.5,66 L34,60 L55.5,54 Z" stroke="none" />
+                <path d="M44,44 L56,56 M76,44 L64,56 M44,76 L56,64 M76,76 L64,64" stroke-width="2.2" />
+                <circle cx="42" cy="42" r="2" stroke="none" />
+                <circle cx="78" cy="42" r="2" stroke="none" />
+                <circle cx="42" cy="78" r="2" stroke="none" />
+                <circle cx="78" cy="78" r="2" stroke="none" />
+              </g>
+
+              <!-- 主题浮雕金属徽章 4：Rose Gold Snow 爱心 -->
+              <g class="wax-emblem-group" data-emblem="heart" fill="url(#waxEmblemMetal)" stroke="url(#waxEmblemMetal)" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M60,83 C43,72 35,61 35,51 C35,43 41,37.5 48.5,37.5 C53.5,37.5 57.6,40.3 60,44.2 C62.4,40.3 66.5,37.5 71.5,37.5 C79,37.5 85,43 85,51 C85,61 77,72 60,83 Z" stroke-width="1.2" />
+                <path d="M45,32 L46,35 L49,36 L46,37 L45,40 L44,37 L41,36 L44,35 Z" stroke="none" opacity="0.9" />
+                <path d="M77,70 L78,72.5 L80.5,73.5 L78,74.5 L77,77 L76,74.5 L73.5,73.5 L76,72.5 Z" stroke="none" opacity="0.85" />
+              </g>
+            </svg>
+          </button>
+          <div id="seal-sparks" class="seal-sparks" aria-hidden="true"></div>
+        </div>
+
+        <div id="env-tap-hint" class="env-tap-hint">Tap the Wax Seal to Open</div>
+        <div id="env-from-name" class="env-from-name"></div>
+      </section>
+
+      <!-- 第二幕：从信封优雅升起的流动烫金艺术贺卡 -->
+      <section class="act-card-wrap" aria-label="Christmas Greeting Card">
+        <article id="greeting-popup-card" class="vintage-card">
+          <div class="vc-foil-sheen" aria-hidden="true"></div>
+
+          <!-- 精致花纹角饰 SVG -->
+          <svg class="vc-corner tl" viewBox="0 0 28 28" aria-hidden="true"><path d="M2,24 L2,2 L24,2 M2,10 C8,10 10,8 10,2 M6,6 L11,11" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          <svg class="vc-corner tr" viewBox="0 0 28 28" aria-hidden="true"><path d="M2,24 L2,2 L24,2 M2,10 C8,10 10,8 10,2 M6,6 L11,11" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          <svg class="vc-corner bl" viewBox="0 0 28 28" aria-hidden="true"><path d="M2,24 L2,2 L24,2 M2,10 C8,10 10,8 10,2 M6,6 L11,11" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          <svg class="vc-corner br" viewBox="0 0 28 28" aria-hidden="true"><path d="M2,24 L2,2 L24,2 M2,10 C8,10 10,8 10,2 M6,6 L11,11" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+
+          <button type="button" id="btn-card-back-to-tree" class="vc-back-btn" hidden>← Back to Magic</button>
+
+          <!-- 复古圣诞邮戳标签 -->
+          <div class="vc-postmark-row">
+            <div class="vc-postmark">
+              <span class="vc-postmark-waves" aria-hidden="true">≋</span>
+              <span id="card-postmark-text">NORTH POLE · DEC 2026</span>
+            </div>
+          </div>
+
+          <div id="vc-crest" class="vc-crest">✦</div>
+          <h2 id="card-heading" class="vc-heading">Merry Christmas</h2>
+          <div class="vc-divider" aria-hidden="true"><span>❄</span></div>
+
+          <div id="card-to" class="vc-to">Dearest You,</div>
+          <div id="card-message" class="vc-message"></div>
+          <div id="card-from" class="vc-from"></div>
+
+          <div class="vc-actions">
+            <button type="button" id="btn-activate-magic" class="btn-magic">Unlock the Gesture Magic ✨</button>
+            <button type="button" id="btn-activate-touch" class="vc-touch-link">Or continue with Touch Mode</button>
+            <button type="button" id="btn-card-make-own" class="vc-make-own-link">✦ Create Your Own Card</button>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <!-- ======================================================================
+         模块 3：微信 / WhatsApp 内置浏览器或摄像头受限时的优雅双语容错引导遮罩
+         ====================================================================== -->
+    <div id="webview-fallback" class="modal-backdrop">
+      <div class="modal-panel wv-panel">
+        <div class="wv-arrow-hint" aria-hidden="true">↗</div>
+        <h3 id="wv-title" class="wv-title">Open in Safari or Chrome for Hand Gestures</h3>
+        <p id="wv-desc" class="wv-desc"></p>
+        <div class="wv-steps">
+          <div id="wv-step1">1. Tap the top-right menu icon (••• or ⋮)</div>
+          <div id="wv-step2">2. Choose “Open in Safari” or “Open in Chrome”</div>
+        </div>
+        <div class="wv-actions">
+          <button type="button" id="wv-touch-btn" class="btn-primary">Or continue with Touch Mode</button>
+          <button type="button" id="wv-retry-btn" class="btn-ghost">Try Camera Again</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         第三幕：极简自动隐退式沉浸 HUD（无文字遮挡，仅角落低透明度纯图标）
+         ====================================================================== -->
+    <!-- 仅进入前 3 秒淡显的一行极简轻提示，随后自动隐退 -->
+    <div id="imm-whisper" class="imm-whisper" aria-live="polite">Raise your hand gently or tap anywhere ✨</div>
+
+    <!-- 右上角极简隐退图标栏（点击/移动微亮，无操作柔和淡化） -->
+    <div id="imm-corner-bar" class="imm-corner-bar">
+      <button type="button" id="imm-btn-music" class="imm-icon-btn" title="Holiday Music" aria-label="Holiday Music">🎵</button>
+      <button type="button" id="imm-btn-fx" class="imm-icon-btn" title="Switch Effect" aria-label="Switch Effect">✨</button>
+      <button type="button" id="imm-btn-mode" class="imm-icon-btn" title="Tree / Galaxy / Photos" aria-label="Tree / Galaxy / Photos">🌌</button>
+      <button type="button" id="imm-btn-card" class="imm-icon-btn" title="View Card" aria-label="View Card">💌</button>
+      <button type="button" id="imm-btn-photos" class="imm-icon-btn" title="Holiday Photos" aria-label="Holiday Photos">🖼️</button>
+      <button type="button" id="imm-btn-cam" class="imm-icon-btn" title="Hand Gestures" aria-label="Hand Gestures">📷</button>
+      <button type="button" id="imm-btn-own" class="imm-own-pill">+ Create Your Own</button>
+    </div>
+
+    <!-- 极简弹出面板：切换 4 套单特效（慢速渐进过渡，严格互斥） -->
+    <div id="pop-effects" class="imm-popover" role="menu">
+      <div id="pop-fx-title" class="imm-pop-title">Visual Magic</div>
+      <button type="button" id="fx-opt-starlight" class="imm-pop-item pop-fx-btn active" data-fx="starlight">🎄 3D Starlit Tree &amp; Galaxy</button>
+      <button type="button" id="fx-opt-timeCapsule" class="imm-pop-item pop-fx-btn" data-fx="timeCapsule">⏳ Time Capsule (Photos)</button>
+      <button type="button" id="fx-opt-fireworks" class="imm-pop-item pop-fx-btn" data-fx="fireworks">🎆 Slow-Motion Fireworks</button>
+      <button type="button" id="fx-opt-lanterns" class="imm-pop-item pop-fx-btn" data-fx="lanterns">🏮 Warm Lanterns &amp; Snow</button>
+    </div>
+
+    <!-- 极简弹出面板：原版三曲 + 圣诞三曲 + 静音 -->
+    <div id="pop-music" class="imm-popover" role="menu">
+      <div id="pop-bgm-title" class="imm-pop-title">Holiday Music</div>
+      <button type="button" id="bgm-opt-skyCity" class="imm-pop-item pop-bgm-btn active" data-bgm="skyCity">🎹 Castle in the Sky (Auto)</button>
+      <button type="button" id="bgm-opt-canon" class="imm-pop-item pop-bgm-btn" data-bgm="canon">🌌 Canon in D</button>
+      <button type="button" id="bgm-opt-eternalMoment" class="imm-pop-item pop-bgm-btn" data-bgm="eternalMoment">💗 Eternal Moment (Piano)</button>
+      <button type="button" id="bgm-opt-musicBox" class="imm-pop-item pop-bgm-btn" data-bgm="musicBox">🎵 Warm Music Box</button>
+      <button type="button" id="bgm-opt-winterPiano" class="imm-pop-item pop-bgm-btn" data-bgm="winterPiano">🎹 Winter Piano</button>
+      <button type="button" id="bgm-opt-cozyBells" class="imm-pop-item pop-bgm-btn" data-bgm="cozyBells">🔔 Cozy Bells</button>
+      <button type="button" id="bgm-opt-off" class="imm-pop-item pop-bgm-btn" data-bgm="off">🔇 Silent</button>
+    </div>
+
+    <!-- 镜像摄像头实时小窗（仅开启手势后显示） -->
     <div id="webcam-wrapper" class="mirror">
       <video id="webcam" autoplay playsinline webkit-playsinline muted></video>
       <canvas id="webcam-preview" width="160" height="120"></canvas>
-      <button type="button" id="btn-cam-flip" class="cam-flip-btn" title="切换前置/后置摄像头" aria-label="切换前后摄像头">⇄</button>
+      <button type="button" id="btn-cam-flip" class="cam-flip-btn" title="Flip Camera" aria-label="Flip Camera">⇄</button>
     </div>
-
-    <!-- 诊断信息（按 D 显示/隐藏） -->
-    <div id="diag"></div>
 
     <!-- 轻提示 -->
     <div id="toast" role="status" aria-live="polite"></div>
 
-    <!-- 回忆照片模式左右侧极简翻页箭头（不遮挡照片画面） -->
-    <button type="button" id="mem-prev" class="mem-arrow left" aria-label="上一张照片">‹</button>
-    <button type="button" id="mem-next" class="mem-arrow right" aria-label="下一张照片">›</button>
-
-    <!-- 欢迎入场层 -->
-    <div id="welcome-overlay">
-      <div class="welcome-card">
-        <div class="welcome-badge">2026 圣诞手势贺卡 · 三重星光乐章</div>
-        <h2>一树星光 · 银河与你</h2>
-        <p id="welcome-sub">
-          主界面是伴着《天空之城》闪烁的粒子圣诞树，<br />
-          对着手机或电脑摄像头伸出手，进入银河与记忆相册吧。
-        </p>
-        <div class="gesture-guide">
-          <div class="gg-item">✊ 握紧拳头<span>幻化璀璨星光银河系 · 《卡农》</span></div>
-          <div class="gg-item">💗 比出爱心<span>盛大烟花 + 记忆照片 · 《瞬间的永恒》</span></div>
-          <div class="gg-item">✌️ 两指张开<span>一张一张翻看我们的回忆照片</span></div>
-          <div class="gg-item">👋 手掌左滑<span>照片向左滑动切换（🖐 张手回圣诞树《天空之城》）</span></div>
-        </div>
-        <div class="welcome-actions">
-          <button type="button" id="enter-btn" class="btn-primary">开启摄像头 · 体验手势与轻音乐</button>
-          <button type="button" id="enter-touch-btn" class="btn-ghost">先用触屏 / 鼠标直接观赏</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 弹窗 1：手机 / 电脑照片墙上传管理 -->
+    <!-- 弹窗：12 张照片管理抽屉（与首页定制表单实时双向同步） -->
     <div id="modal-photos" class="modal-backdrop">
       <div class="modal-panel wide">
         <div class="modal-head">
-          <h3>🖼️ 我的记忆照片</h3>
-          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <h3 id="photo-modal-title">🖼️ Manage Holiday Photos</h3>
+            <span id="wall-photo-count" class="ld-photo-count">5 / 12</span>
+          </div>
+          <div style="display: flex; gap: 7px; align-items: center; flex-wrap: wrap">
             <button type="button" id="wall-add-btn" class="btn-primary" style="padding: 7px 14px; font-size: 12.5px; border-radius: 999px">
-              ＋ 上传手机照片
+              ＋ Add Photos
             </button>
-            <button type="button" id="wall-sync-btn" class="btn-ghost" style="padding: 6px 12px; font-size: 12px; border-radius: 999px; border-color: rgba(255, 217, 138, 0.55); color: var(--gold)">
-              ☁️ 保存给对方看
+            <button type="button" id="wall-restore-btn" class="btn-ghost" style="padding: 6px 12px; font-size: 12px; border-radius: 999px">
+              Restore Samples
             </button>
             <button type="button" id="wall-clear-btn" class="btn-ghost" style="padding: 6px 11px; font-size: 12px; border-radius: 999px">
-              清空
+              Clear All
             </button>
             <input type="file" id="wall-photo-input" accept="image/*" multiple hidden />
-            <button type="button" class="modal-close" aria-label="关闭">×</button>
+            <button type="button" class="modal-close" aria-label="Close">×</button>
           </div>
         </div>
-        <div id="sync-panel" class="sync-panel" hidden>
-          <p class="sync-tip">
-            首次同步需填写一次你的 GitHub Token（仅保存在你自己的手机本地，用于把照片存到仓库，约 30 秒后对方打开同一网址即可看到）：
-            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">点击生成 Token</a>
-            （选定 <code>starlit-christmas-card</code> 仓库，给 <code>Contents: Read and write</code> 权限）
-          </p>
-          <div class="sync-row">
-            <input type="password" id="gh-token-input" placeholder="粘贴 github_pat_... 或 ghp_..." autocomplete="off" />
-            <button type="button" id="gh-sync-confirm" class="btn-primary" style="padding: 8px 14px; font-size: 12.5px; border-radius: 10px">立即保存同步</button>
-            <button type="button" id="gh-token-clear" class="btn-ghost" style="padding: 8px 10px; font-size: 12px; border-radius: 10px">清除</button>
-          </div>
+        <div id="wall-upload-progress" class="upload-progress" hidden style="margin-bottom: 12px">
+          <div class="upload-progress-track"><div id="wall-upload-fill" class="upload-progress-fill"></div></div>
+          <span id="wall-upload-text" class="upload-progress-text">Uploading…</span>
         </div>
         <div id="photo-wall-grid" class="photo-wall-grid"></div>
-      </div>
-    </div>
-
-    <!-- 弹窗 2：圣诞信件 -->
-    <div id="modal-letter" class="modal-backdrop">
-      <div class="modal-panel">
-        <div class="modal-head">
-          <h3 id="letter-title">一封圣诞来信</h3>
-          <button type="button" class="modal-close" aria-label="关闭">×</button>
-        </div>
-        <div class="letter-paper">
-          <div class="wax-seal">❤</div>
-          <div id="letter-greeting"></div>
-          <div id="letter-body"></div>
-          <div class="letter-foot">
-            <div id="letter-signature"></div>
-            <div id="letter-date"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 弹窗 3：愿望墙 -->
-    <div id="modal-wishes" class="modal-backdrop">
-      <div class="modal-panel">
-        <div class="modal-head">
-          <h3>🌠 圣诞愿望墙</h3>
-          <button type="button" class="modal-close" aria-label="关闭">×</button>
-        </div>
-        <form id="wish-form" class="wish-form">
-          <input type="text" id="wish-input" maxlength="60" placeholder="写下一个今年的圣诞愿望，放飞到树顶…" required />
-          <select id="wish-tag" aria-label="愿望标签">
-            <option>星愿</option>
-            <option>平安</option>
-            <option>喜乐</option>
-            <option>约定</option>
-          </select>
-          <button type="submit" class="btn-primary" style="padding: 9px 16px; border-radius: 10px; font-size: 13px">
-            放飞愿望
-          </button>
-        </form>
-        <div id="wish-list" class="wish-list"></div>
-      </div>
-    </div>
-
-    <!-- 弹窗 4：比心解锁隐藏语音 -->
-    <div id="modal-secret" class="modal-backdrop">
-      <div class="modal-panel">
-        <div class="modal-head">
-          <h3 id="secret-title">比心解锁 · 隐藏语音</h3>
-          <button type="button" class="modal-close" aria-label="关闭">×</button>
-        </div>
-        <div class="secret-player">
-          <div class="vinyl-disc"><span>💗</span></div>
-          <p id="secret-subtitle"></p>
-          <blockquote id="secret-transcript" class="secret-transcript"></blockquote>
-          <div class="progress-track">
-            <div id="secret-progress-bar"></div>
-          </div>
-          <div id="secret-time">00:00 / 00:00</div>
-          <button type="button" id="secret-play-btn" class="btn-primary">▶ 播放隐藏语音</button>
-          <div id="secret-mode-badge"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 弹窗 5：模板定制工坊 -->
-    <div id="modal-studio" class="modal-backdrop">
-      <div class="modal-panel wide">
-        <div class="modal-head">
-          <h3>⚙️ 模板定制工坊（快速给不同的人做一张）</h3>
-          <button type="button" class="modal-close" aria-label="关闭">×</button>
-        </div>
-        <div class="studio-grid">
-          <div>
-            <label>切换光效配色主题</label>
-            <div class="theme-chips">
-              <button type="button" class="theme-chip" data-theme="roseGold">鎏金玫瑰（浪漫）</button>
-              <button type="button" class="theme-chip" data-theme="starlit">星夜翠绿（梦幻）</button>
-              <button type="button" class="theme-chip" data-theme="midnight">午夜香槟（经典）</button>
-            </div>
-          </div>
-
-          <div class="studio-row">
-            <div><label for="st-recipient">收卡人称呼</label><input id="st-recipient" /></div>
-            <div><label for="st-sender">署名</label><input id="st-sender" /></div>
-          </div>
-
-          <div class="studio-row">
-            <div><label for="st-title">主标题</label><input id="st-title" /></div>
-            <div><label for="st-subtitle">副标题</label><input id="st-subtitle" /></div>
-          </div>
-
-          <div>
-            <label for="st-blessings">轮播祝福语（每行一句）</label>
-            <textarea id="st-blessings" rows="3"></textarea>
-          </div>
-
-          <div class="studio-row">
-            <div><label for="st-letter-title">信件标题</label><input id="st-letter-title" /></div>
-            <div><label for="st-letter-greeting">信件抬头</label><input id="st-letter-greeting" /></div>
-          </div>
-
-          <div>
-            <label for="st-letter-body">信件正文（空一行分段）</label>
-            <textarea id="st-letter-body" rows="4"></textarea>
-          </div>
-
-          <div><label for="st-letter-sig">信件落款</label><input id="st-letter-sig" /></div>
-
-          <div>
-            <label for="st-secret-text">比心解锁的隐藏语音文字 / 悄悄话</label>
-            <textarea id="st-secret-text" rows="2"></textarea>
-          </div>
-
-          <div class="studio-actions">
-            <button type="button" id="st-apply-btn" class="btn-primary">✨ 立即应用预览</button>
-            <label class="btn-ghost" style="cursor: pointer; margin: 0">
-              🖼️ 追加记忆照片
-              <input type="file" id="st-photo-input" accept="image/*" multiple hidden />
-            </label>
-            <label class="btn-ghost" style="cursor: pointer; margin: 0">
-              ♫ 替换《天空之城》
-              <input type="file" id="st-bgm-skycity" accept="audio/*" hidden />
-            </label>
-            <label class="btn-ghost" style="cursor: pointer; margin: 0">
-              ♫ 替换《卡农》音频
-              <input type="file" id="st-bgm-canon" accept="audio/*" hidden />
-            </label>
-            <label class="btn-ghost" style="cursor: pointer; margin: 0">
-              ♫ 替换《瞬间的永恒》
-              <input type="file" id="st-bgm-eternal" accept="audio/*" hidden />
-            </label>
-            <label class="btn-ghost" style="cursor: pointer; margin: 0">
-              🎧 上传隐藏语音
-              <input type="file" id="st-voice-input" accept="audio/*" hidden />
-            </label>
-            <button type="button" id="st-record-btn" class="btn-ghost">🎙 现场录制语音</button>
-          </div>
-
-          <div class="studio-actions" style="border-top: 1px solid var(--border-soft); padding-top: 12px">
-            <button type="button" id="st-export-btn" class="btn-ghost">⬇ 导出配置 JSON</button>
-            <button type="button" id="st-import-btn" class="btn-ghost">⬆ 导入配置 JSON</button>
-            <input type="file" id="st-import-input" accept="application/json" hidden />
-          </div>
-        </div>
       </div>
     </div>
 

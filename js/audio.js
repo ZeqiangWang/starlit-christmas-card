@@ -9,20 +9,20 @@
  * - 自定义替换：在 js/card-config.js 或「⚙️ 定制」中上传你自己的 MP3 即可无缝替换
  */
 
+import { AUDIO_TRACKS, resolveTrackId } from '../src/config/audio.js';
+
 export const TRACK_META = {
   skyCity: { id: 'skyCity', name: '天空之城', sceneLabel: '圣诞树 · 天空之城' },
   canon: { id: 'canon', name: '卡农', sceneLabel: '银河系 · 卡农' },
   eternalMoment: { id: 'eternalMoment', name: '瞬间的永恒', sceneLabel: '记忆照片 · 瞬间的永恒' },
-};
-
-const TRACK_ALIASES = {
-  nightingale: 'skyCity',
-  nightPiano: 'eternalMoment',
+  musicBox: { id: 'musicBox', name: '温暖八音盒', sceneLabel: '温暖八音盒' },
+  winterPiano: { id: 'winterPiano', name: '静谧冬夜钢琴', sceneLabel: '静谧冬夜钢琴' },
+  cozyBells: { id: 'cozyBells', name: '欢快圣诞铃音', sceneLabel: '欢快圣诞铃音' },
+  off: { id: 'off', name: '静音', sceneLabel: '静音' },
 };
 
 function normalizeTrackId(id) {
-  const mapped = TRACK_ALIASES[id] || id;
-  return TRACK_META[mapped] ? mapped : 'skyCity';
+  return resolveTrackId(id);
 }
 
 const NOTE_SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -45,7 +45,14 @@ class AudioEngine {
     this.musicBus = null;
     this.reverbBus = null;
 
-    this.trackAudios = { skyCity: null, canon: null, eternalMoment: null };
+    this.trackAudios = {
+      skyCity: null,
+      canon: null,
+      eternalMoment: null,
+      musicBox: null,
+      winterPiano: null,
+      cozyBells: null,
+    };
     this.activeTrack = 'skyCity';
     this.bgmPlaying = false;
     this.synthTimer = null;
@@ -58,8 +65,18 @@ class AudioEngine {
     this.onVoiceProgress = null;
     this.onVoiceEnd = null;
     this.onTrackChange = null;
+    this.onStateChange = null;
     this.mediaRecorder = null;
     this.recordChunks = [];
+
+    // 读取 src/config/audio.js 中的可选 .mp3 自定义音源
+    Object.values(AUDIO_TRACKS).forEach((cfg) => {
+      if (cfg?.src) this.setTrackSrc(cfg.id, cfg.src);
+    });
+  }
+
+  get playing() {
+    return this.bgmPlaying;
   }
 
   ensureCtx() {
@@ -614,7 +631,121 @@ class AudioEngine {
   }
 
   // =========================================================================
-  // 曲目切换与播放控制
+  // 新增 3 首圣诞氛围轻音乐（温暖八音盒 / 静谧冬夜钢琴 / 欢快圣诞铃音）+ 拆封微音效
+  // =========================================================================
+  startHolidayPatternSynth(session, trackId) {
+    const scores = {
+      musicBox: {
+        stepMs: 395,
+        bars: [
+          ['G5', 'C4', 'E4'], ['A5', '-', 'G4'], ['G5', 'C4', '-'], ['E5', '-', 'G4'],
+          ['G5', 'C4', 'E4'], ['A5', '-', 'G4'], ['G5', 'C4', '-'], ['E5', '-', 'G4'],
+          ['D6', 'G3', 'B4'], ['D6', '-', 'G4'], ['B5', 'G3', '-'], ['-', 'D4', 'G4'],
+          ['C6', 'C4', 'E4'], ['C6', '-', 'G4'], ['G5', 'C4', '-'], ['-', 'E4', 'G4'],
+          ['A5', 'F3', 'C4'], ['A5', '-', 'F4'], ['C6', 'F3', 'A4'], ['B5', '-', 'F4'],
+          ['A5', 'F3', 'C4'], ['G5', 'C4', 'E4'], ['A5', '-', 'G4'], ['G5', 'C4', '-'],
+          ['E5', 'G3', 'B4'], ['D6', '-', 'F4'], ['B5', 'G3', 'D4'], ['G5', '-', 'B4'],
+          ['C6', 'C4', 'E4'], ['G5', '-', 'E4'], ['E5', 'C4', 'G4'], ['C5', '-', '-'],
+        ],
+      },
+      winterPiano: {
+        stepMs: 465,
+        bars: [
+          ['E5', 'C3', 'G3'], ['G5', 'E4', '-'], ['C6', 'C4', 'G4'], ['B5', 'E4', '-'],
+          ['A5', 'A2', 'E3'], ['E5', 'C4', '-'], ['G5', 'A3', 'E4'], ['E5', 'C4', '-'],
+          ['D5', 'F2', 'C3'], ['F5', 'A3', '-'], ['A5', 'F3', 'C4'], ['G5', 'A3', '-'],
+          ['F5', 'G2', 'D3'], ['E5', 'B3', '-'], ['D5', 'G3', 'D4'], ['-', 'B3', '-'],
+          ['E5', 'C3', 'G3'], ['C6', 'E4', '-'], ['D6', 'C4', 'G4'], ['C6', 'E4', '-'],
+          ['B5', 'E2', 'B2'], ['G5', 'G3', '-'], ['A5', 'E3', 'B3'], ['G5', 'G3', '-'],
+          ['F5', 'D2', 'A2'], ['A5', 'F3', '-'], ['G5', 'G2', 'D3'], ['D5', 'B3', '-'],
+          ['E5', 'C3', 'G3'], ['C5', 'E4', '-'], ['-', 'G4', '-'], ['-', 'C4', '-'],
+        ],
+      },
+      cozyBells: {
+        stepMs: 325,
+        bars: [
+          ['E5', 'C4', 'G4'], ['E5', '-', 'C5'], ['E5', 'C4', 'G4'], ['-', '-', '-'],
+          ['E5', 'C4', 'G4'], ['E5', '-', 'C5'], ['E5', 'C4', 'G4'], ['-', '-', '-'],
+          ['E5', 'C4', 'G4'], ['G5', '-', 'E4'], ['C5', 'C4', 'G4'], ['D5', '-', 'G4'],
+          ['E5', 'C4', 'G4'], ['-', 'E4', 'C5'], ['-', 'G4', '-'], ['-', '-', '-'],
+          ['F5', 'F3', 'C4'], ['F5', '-', 'A4'], ['F5', 'F3', 'C4'], ['F5', '-', 'A4'],
+          ['F5', 'C4', 'G4'], ['E5', '-', 'C5'], ['E5', 'C4', 'G4'], ['E5', '-', 'G4'],
+          ['E5', 'G3', 'D4'], ['D5', '-', 'B4'], ['D5', 'G3', 'D4'], ['E5', '-', 'B4'],
+          ['D5', 'G3', 'D4'], ['-', '-', '-'], ['G5', 'G3', 'B4'], ['-', '-', '-'],
+        ],
+      },
+    };
+    const spec = scores[trackId] || scores.musicBox;
+    let idx = 0;
+
+    const tick = () => {
+      if (!this.bgmPlaying || this.synthSession !== session) return;
+      const [lead, bass, harm] = spec.bars[idx % spec.bars.length];
+      idx++;
+      const fL = noteFreq(lead);
+      const fB = noteFreq(bass);
+      const fH = noteFreq(harm);
+
+      if (trackId === 'winterPiano') {
+        if (fL) this.playGrandPiano(fL, 2.5, 0.095, 0);
+        if (fB) this.playGrandPiano(fB, 2.8, 0.068, 0);
+        if (fH) this.playGrandPiano(fH, 2.1, 0.048, 0.01);
+      } else if (trackId === 'cozyBells') {
+        if (fL) this.playHarp(fL, 1.4, 0.078, 0);
+        if (fB) this.playPiano(fB, 1.6, 0.056, 0);
+        if (fH) this.playHarp(fH, 1.2, 0.045, 0.01);
+      } else {
+        if (fL) this.playHarp(fL, 1.75, 0.082, 0);
+        if (fB) this.playPiano(fB, 1.9, 0.052, 0);
+        if (fH) this.playHarp(fH, 1.4, 0.042, 0.01);
+      }
+      this.synthTimer = setTimeout(tick, spec.stepMs);
+    };
+    tick();
+  }
+
+  playUnsealMicroSfx() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 0.22;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1500, now);
+    bp.frequency.exponentialRampToValueAtTime(860, now + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.045, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+
+    [1046.5, 1318.5, 1567.98, 2093.0].forEach((f, idx) => {
+      const t0 = now + 0.03 + idx * 0.065;
+      const o = ctx.createOscillator();
+      const eg = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t0);
+      eg.gain.setValueAtTime(0.0001, t0);
+      eg.gain.linearRampToValueAtTime(0.046 - idx * 0.006, t0 + 0.015);
+      eg.gain.exponentialRampToValueAtTime(0.0004, t0 + 0.85);
+      o.connect(eg);
+      eg.connect(ctx.destination);
+      o.start(t0);
+      o.stop(t0 + 0.9);
+    });
+  }
+
+  // =========================================================================
+  // 曲目切换与播放控制（支持 1.5s 平滑淡入淡出）
   // =========================================================================
 
   stopAllHtmlTracks() {
@@ -625,16 +756,36 @@ class AudioEngine {
 
   switchTrack(rawId) {
     const trackId = normalizeTrackId(rawId);
+    if (trackId === 'off') {
+      this.activeTrack = 'off';
+      this.stop(0.45);
+      return false;
+    }
     const changed = this.activeTrack !== trackId;
     this.activeTrack = trackId;
     if (this.onTrackChange) this.onTrackChange(TRACK_META[trackId]);
 
     if (this.bgmPlaying && changed) {
-      this.startActiveTrack();
+      this.startActiveTrack(1.0);
+    } else if (!this.bgmPlaying) {
+      this.startActiveTrack(1.5);
     }
+    return true;
   }
 
-  startActiveTrack() {
+  startTrack(trackId = this.activeTrack, fadeInSec = 1.5) {
+    const id = normalizeTrackId(trackId);
+    this.activeTrack = id;
+    if (id === 'off') {
+      this.stop(0.45);
+      return false;
+    }
+    if (this.onTrackChange) this.onTrackChange(TRACK_META[id]);
+    this.startActiveTrack(fadeInSec);
+    return true;
+  }
+
+  startActiveTrack(fadeInSec = 1.2) {
     this.ensureCtx();
     clearTimeout(this.synthTimer);
     this.synthSession++;
@@ -643,11 +794,13 @@ class AudioEngine {
     if (this.ctx && this.musicBus) {
       const now = this.ctx.currentTime;
       this.musicBus.gain.cancelScheduledValues(now);
-      this.musicBus.gain.setValueAtTime(0.05, now);
-      this.musicBus.gain.linearRampToValueAtTime(1.0, now + 0.45);
+      this.musicBus.gain.setValueAtTime(0.001, now);
+      this.musicBus.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
     }
 
     this.bgmPlaying = true;
+    this.onStateChange?.({ track: this.activeTrack, playing: true });
+
     const customAudio = this.trackAudios[this.activeTrack];
     if (customAudio) {
       customAudio.currentTime = 0;
@@ -662,20 +815,33 @@ class AudioEngine {
   startSynthByTrack(trackId, session) {
     if (trackId === 'canon') this.startCanonSynth(session);
     else if (trackId === 'eternalMoment') this.startEternalMomentSynth(session);
-    else this.startSkyCitySynth(session);
+    else if (trackId === 'musicBox' || trackId === 'winterPiano' || trackId === 'cozyBells') {
+      this.startHolidayPatternSynth(session, trackId);
+    } else {
+      this.startSkyCitySynth(session);
+    }
   }
 
   startBgm(trackId) {
-    if (trackId) this.activeTrack = normalizeTrackId(trackId);
-    if (this.onTrackChange) this.onTrackChange(TRACK_META[this.activeTrack]);
-    this.startActiveTrack();
+    this.startTrack(trackId || this.activeTrack, 1.5);
   }
 
-  stopBgm() {
+  stop(fadeOutSec = 0.5) {
     this.bgmPlaying = false;
     this.synthSession++;
     clearTimeout(this.synthTimer);
     this.stopAllHtmlTracks();
+    if (this.ctx && this.musicBus) {
+      const now = this.ctx.currentTime;
+      this.musicBus.gain.cancelScheduledValues(now);
+      this.musicBus.gain.setValueAtTime(Math.max(0.001, this.musicBus.gain.value), now);
+      this.musicBus.gain.linearRampToValueAtTime(0.0001, now + fadeOutSec);
+    }
+    this.onStateChange?.({ track: this.activeTrack, playing: false });
+  }
+
+  stopBgm() {
+    this.stop(0.45);
   }
 
   toggleBgm() {

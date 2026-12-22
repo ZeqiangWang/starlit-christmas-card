@@ -16,3 +16,7 @@ assets/audio/*.mp3
 assets/audio/*.m4a
 assets/audio/*.wav
 assets/audio/*.ogg
+
+# Private plaintext license keys (NEVER commit to GitHub)
+codes-private-*.txt
+

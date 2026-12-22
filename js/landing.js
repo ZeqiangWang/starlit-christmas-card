@@ -1,0 +1,740 @@
+/**
+ * 默认首页（展示、4 语言切换、4 套场景、12 张照片管理、邮件发信与商业解锁）控制器：
+ * - 单一数据源同步：所有文字（to/from/msg/postmark/header/theme/lang）与 12 张照片列表实时联动预览与分享链接
+ * - 12 张照片管理：多选上传、桌面拖拽、手机相册选取、并发 3 路上传进度条、单张删除、清空、恢复示例图
+ * - 紧凑编码防爆长：Cloudinary 仅存 public_id，示例图存 p1..p5，杜绝 Base64 撑爆 URL
+ * - Email 直接发送火漆信封（支持 EmailJS/API 直发 + 一键系统邮箱 / Gmail 网页版）
+ */
+import { COMMERCE_CONFIG } from '../src/config/commerce.js';
+import { encodeCardPayload, verifyAccessCode } from './codec.js';
+import {
+  getLang,
+  setLang,
+  toggleLang,
+  onLangChange,
+  t,
+  SUPPORTED_LANGS,
+  MESSAGE_TEMPLATES,
+  getCardHeaderBadge,
+} from './i18n.js';
+import { resolveThemeId } from './config.js';
+import { cardState, resolveEffectId, effectToShortCode } from './card-state.js';
+import { resolveTrackId, trackToShortCode } from '../src/config/audio.js';
+import {
+  MAX_PHOTOS,
+  isCloudinaryConfigured,
+  serializePhotosForUrl,
+} from '../src/services/photoStorage.js';
+import {
+  isValidEmail,
+  sendEnvelopeEmail,
+  buildGmailUrl,
+} from '../src/services/emailService.js';
+
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export class LandingStudio {
+  constructor(callbacks = {}) {
+    this.callbacks = callbacks;
+    // { onPreviewDemo, onPreviewCard, onThemePreview, onToast, getPhotos, addPhotos, removePhoto, clearPhotos, restorePresets }
+    this.root = document.getElementById('landing-view');
+    this.payModal = document.getElementById('modal-unlock');
+    this.resultBox = document.getElementById('generated-box');
+    this.unlocked = this.readUnlockedState();
+    this.currency = this.detectDefaultCurrency(getLang());
+    this.currencyUserTouched = false;
+    this.lastGeneratedUrl = '';
+    this.lastPayload = null;
+
+    this.bindEvents();
+    this.applyLanguage(getLang());
+    this.renderPhotoGrid();
+    this.checkAutoUnlockFromUrl();
+    onLangChange((lang) => {
+      if (!this.currencyUserTouched) {
+        this.currency = this.detectDefaultCurrency(lang);
+      }
+      this.applyLanguage(lang);
+      this.renderPhotoGrid();
+    });
+  }
+
+  /** 智能识别默认币种：中文→¥4.99 CNY；法/西或欧洲时区→€1.99 EUR；其余→$1.99 USD */
+  detectDefaultCurrency(lang) {
+    if (lang === 'zh') return 'CNY';
+    if (lang === 'fr' || lang === 'es') return 'EUR';
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      if (tz.startsWith('Europe/')) return 'EUR';
+    } catch {}
+    return 'USD';
+  }
+
+  /** 付款成功跳回自动免输码解锁：支持 ?unlock=<有效卡密>（验证 SHA-256 后立即清除地址栏参数） */
+  async checkAutoUnlockFromUrl() {
+    try {
+      const params = new URLSearchParams(location.search);
+      const token = params.get('unlock') || params.get('code');
+      if (!token) return;
+      const ok = await verifyAccessCode(token, COMMERCE_CONFIG.VALID_CODE_HASHES);
+      if (ok) {
+        this.saveUnlockedState();
+        params.delete('unlock');
+        params.delete('code');
+        const nextQuery = params.toString();
+        const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
+        history.replaceState(null, '', cleanUrl);
+        this.callbacks.onToast?.(t('codeSuccess', getLang()), 3600);
+      }
+    } catch {}
+  }
+
+  renderPricingCard(lang = getLang()) {
+    const pricing = COMMERCE_CONFIG.PRICING?.[this.currency] || COMMERCE_CONFIG.PRICING?.USD;
+    if (!pricing) return;
+    document.querySelectorAll('.pay-curr-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.currency === this.currency);
+    });
+    const priceEl = document.getElementById('pay-price');
+    const origEl = document.getElementById('pay-orig-price');
+    const noteEl = document.getElementById('pay-note');
+    const buyLink = document.getElementById('pay-buy-link');
+    const methodsEl = document.getElementById('pay-methods');
+
+    if (priceEl) priceEl.textContent = pricing.price;
+    if (origEl) origEl.textContent = pricing.origPrice;
+    if (noteEl) noteEl.textContent = COMMERCE_CONFIG[pricing.noteKey] || '';
+    if (buyLink) {
+      buyLink.href = COMMERCE_CONFIG[pricing.payUrlKey] || COMMERCE_CONFIG.USD_PAY_URL;
+      buyLink.textContent = pricing.cta[lang] || pricing.cta.en;
+    }
+    if (methodsEl) {
+      methodsEl.textContent = pricing.methods[lang] || pricing.methods.en;
+    }
+  }
+
+  readUnlockedState() {
+    try {
+      return localStorage.getItem(COMMERCE_CONFIG.UNLOCK_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  saveUnlockedState() {
+    this.unlocked = true;
+    try {
+      localStorage.setItem(COMMERCE_CONFIG.UNLOCK_STORAGE_KEY, '1');
+    } catch {}
+    this.syncUnlockButtons();
+  }
+
+  show() {
+    document.body.classList.add('landing-mode');
+    document.body.classList.remove('recipient-mode');
+    this.root?.classList.add('active');
+    this.applyLanguage(getLang());
+    this.renderPhotoGrid();
+  }
+
+  hide() {
+    document.body.classList.remove('landing-mode');
+    this.root?.classList.remove('active');
+  }
+
+  updateMsgCounter() {
+    const el = document.getElementById('msg-char-count');
+    const msg = document.getElementById('inp-msg')?.value || '';
+    if (!el) return;
+    const fn = t('msgCountHint', getLang());
+    el.textContent = typeof fn === 'function' ? fn(msg.length) : `${msg.length} / 300`;
+    el.classList.toggle('over', msg.length > 300);
+  }
+
+  applyLanguage(lang) {
+    const setTxt = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t(key, lang);
+    };
+    const setPh = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.placeholder = t(key, lang);
+    };
+
+    // 一键中英快切 & 4 语言芯片高亮
+    document.querySelectorAll('.lang-toggle-btn').forEach((b) => {
+      b.textContent = t('langToggle', lang);
+    });
+    document.querySelectorAll('.lang-chip').forEach((b) => {
+      b.classList.toggle('active', b.dataset.lang === lang);
+    });
+
+    setTxt('ld-badge', 'brandBadge');
+    setTxt('ld-heading', 'heroHeading');
+    setTxt('ld-desc', 'heroDesc');
+    setTxt('ld-demo-btn', 'previewDemoBtn');
+    setTxt('ld-demo-note', 'demoNote');
+    setTxt('ld-pill-1', 'pill1');
+    setTxt('ld-pill-2', 'pill2');
+    setTxt('ld-pill-3', 'pill3');
+    setTxt('ld-pill-4', 'pill4');
+
+    setTxt('ld-form-heading', 'formHeading');
+    setTxt('ld-form-sub', 'formSub');
+    setTxt('lbl-templates', 'labelTemplates');
+    setTxt('lbl-to', 'labelTo');
+    setPh('inp-to', 'placeholderTo');
+    setTxt('lbl-from', 'labelFrom');
+    setPh('inp-from', 'placeholderFrom');
+    setTxt('lbl-msg', 'labelMsg');
+    setPh('inp-msg', 'placeholderMsg');
+    setTxt('lbl-postmark', 'labelPostmark');
+    setPh('inp-postmark', 'placeholderPostmark');
+    setTxt('lbl-header-style', 'labelHeaderStyle');
+    setTxt('lbl-card-lang', 'labelCardLang');
+    setTxt('lbl-theme', 'labelTheme');
+    setTxt('lbl-effect', 'labelEffect');
+    setTxt('lbl-music', 'labelMusic');
+
+    // 4 套可选主特效 & 3 首圣诞氛围音乐下拉项
+    const fxMap = {
+      timeCapsule: 'fxTimeCapsule',
+      fireworks: 'fxFireworks',
+      lanterns: 'fxLanterns',
+      starlight: 'fxStarlight',
+    };
+    Object.entries(fxMap).forEach(([v, k]) => {
+      const opt = document.querySelector(`#inp-effect-style option[value="${v}"]`);
+      if (opt) opt.textContent = t(k, lang);
+    });
+    const bgmMap = {
+      skyCity: 'bgmSkyCity',
+      canon: 'bgmCanon',
+      eternalMoment: 'bgmEternalMoment',
+      musicBox: 'bgmMusicBox',
+      winterPiano: 'bgmWinterPiano',
+      cozyBells: 'bgmCozyBells',
+      off: 'bgmOff',
+    };
+    Object.entries(bgmMap).forEach(([v, k]) => {
+      const opt = document.querySelector(`#inp-bgm-style option[value="${v}"]`);
+      if (opt) opt.textContent = t(k, lang);
+    });
+
+    // 12 张照片管理区文案
+    setTxt('lbl-photos', 'labelPhotos');
+    setTxt('ld-photo-drop-hint', 'photoDropHint');
+    setTxt('ld-photo-add-btn', 'photoAddBtn');
+    setTxt('ld-photo-clear-btn', 'photoClearBtn');
+    setTxt('ld-photo-restore-btn', 'photoRestoreBtn');
+
+    const cloudNote = document.getElementById('ld-photo-cloud-note');
+    if (cloudNote) {
+      cloudNote.textContent = isCloudinaryConfigured()
+        ? t('photoCloudReady', lang)
+        : t('photoLocalOnlyWarn', lang);
+      cloudNote.classList.toggle('cloud-ok', isCloudinaryConfigured());
+    }
+
+    // 4 组场景祝福模板按钮
+    document.querySelectorAll('.ld-tpl-btn').forEach((btn) => {
+      const tpl = MESSAGE_TEMPLATES[btn.dataset.tpl];
+      if (tpl) btn.textContent = tpl.label[lang] || tpl.label.en;
+    });
+
+    // 顶部节日徽标下拉项
+    ['mc', 'hm', 'sd'].forEach((k) => {
+      const opt = document.querySelector(`#inp-header-style option[value="${k}"]`);
+      if (opt) opt.textContent = getCardHeaderBadge(k, lang);
+    });
+
+    // 4 语言卡片选项
+    const optMap = { en: 'optLangEn', zh: 'optLangZh', fr: 'optLangFr', es: 'optLangEs' };
+    Object.entries(optMap).forEach(([code, key]) => {
+      const opt = document.querySelector(`#inp-card-lang option[value="${code}"]`);
+      if (opt) opt.textContent = t(key, lang);
+    });
+
+    const cardLangSel = document.getElementById('inp-card-lang');
+    if (cardLangSel && !cardLangSel.dataset.userTouched) {
+      cardLangSel.value = lang;
+    }
+
+    // 4 套场景卡片文案
+    setTxt('th-name-classicRed', 'themeClassicRed');
+    setTxt('th-sub-classicRed', 'themeClassicRedSub');
+    setTxt('th-name-emeraldGold', 'themeEmeraldGold');
+    setTxt('th-sub-emeraldGold', 'themeEmeraldGoldSub');
+    setTxt('th-name-midnightSilver', 'themeMidnightSilver');
+    setTxt('th-sub-midnightSilver', 'themeMidnightSilverSub');
+    setTxt('th-name-roseGoldSnow', 'themeRoseGoldSnow');
+    setTxt('th-sub-roseGoldSnow', 'themeRoseGoldSnowSub');
+
+    // 解锁弹窗三币种（¥4.99 CNY / €1.99 EUR / $1.99 USD）价格与购买链接
+    setTxt('pay-title', 'payPanelTitle');
+    setTxt('pay-desc', 'payPanelDesc');
+    setTxt('pay-code-lbl', 'codeLabel');
+    setPh('inp-access-code', 'codePlaceholder');
+    setTxt('btn-verify-code', 'verifyBtn');
+    this.renderPricingCard(lang);
+
+    setTxt('res-title', 'resultTitle');
+    setTxt('btn-copy-link', 'copyLinkBtn');
+    setTxt('btn-share-wa', 'shareWhatsApp');
+    setTxt('btn-share-wx', 'shareWeChat');
+    setTxt('btn-preview-mine', 'previewMineBtn');
+
+    // Email 发送面板文案
+    setTxt('email-sec-title', 'emailSectionTitle');
+    setPh('inp-email-to', 'emailPlaceholder');
+    setTxt('btn-send-email', 'emailSendBtn');
+    setTxt('btn-open-gmail', 'emailGmailBtn');
+
+    this.updateMsgCounter();
+    this.syncUnlockButtons();
+  }
+
+  syncUnlockButtons() {
+    const lang = getLang();
+    const cta = document.getElementById('btn-generate-card');
+    const badge = document.getElementById('unlocked-pill');
+    if (cta) cta.textContent = this.unlocked ? t('unlockedCta', lang) : t('unlockCta', lang);
+    if (badge) {
+      badge.hidden = !this.unlocked;
+      badge.textContent = t('unlockedBadge', lang);
+    }
+  }
+
+  /** 渲染首页 12 张照片缩略图网格（与互动页照片抽屉共享同一数据源实时同步） */
+  renderPhotoGrid() {
+    const list = this.callbacks.getPhotos?.() || [];
+    const countEl = document.getElementById('ld-photo-count');
+    if (countEl) countEl.textContent = `${list.length} / ${MAX_PHOTOS}`;
+
+    const grid = document.getElementById('ld-photo-grid');
+    if (!grid) return;
+
+    if (!list.length) {
+      grid.innerHTML = '';
+      return;
+    }
+
+    grid.innerHTML = list
+      .map(
+        (p, idx) => `
+      <div class="ld-photo-thumb" data-idx="${idx}">
+        <img src="${esc(p.url)}" alt="${esc(p.title || `Photo ${idx + 1}`)}" loading="lazy" />
+        ${p.kind === 'cloudinary' ? '<span class="ld-photo-badge cloud">☁</span>' : ''}
+        <button type="button" class="ld-photo-del" data-del="${idx}" aria-label="Remove">×</button>
+      </div>`
+      )
+      .join('');
+
+    grid.querySelectorAll('.ld-photo-del').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await this.callbacks.removePhoto?.(Number(btn.dataset.del));
+        this.callbacks.onToast?.(t('photoRemovedToast', getLang()), 1500);
+      });
+    });
+  }
+
+  setUploadProgress(done, total) {
+    const barWrap = document.getElementById('ld-photo-progress');
+    const barFill = document.getElementById('ld-photo-progress-fill');
+    const barTxt = document.getElementById('ld-photo-progress-text');
+    if (!barWrap) return;
+    if (!total) {
+      barWrap.hidden = true;
+      return;
+    }
+    barWrap.hidden = false;
+    const pct = Math.min(100, Math.round((done / total) * 100));
+    if (barFill) barFill.style.width = `${pct}%`;
+    const fn = t('photoUploading', getLang());
+    if (barTxt) barTxt.textContent = typeof fn === 'function' ? fn(done, total) : `${done} / ${total}`;
+  }
+
+  async handlePhotoFiles(fileList) {
+    const lang = getLang();
+    const current = (this.callbacks.getPhotos?.() || []).length;
+    if (current >= MAX_PHOTOS) {
+      const fn = t('photoLimitToast', lang);
+      this.callbacks.onToast?.(typeof fn === 'function' ? fn(MAX_PHOTOS) : `Max ${MAX_PHOTOS}`, 2800);
+      return;
+    }
+    const res = await this.callbacks.addPhotos?.(fileList, (done, total) => {
+      this.setUploadProgress(done, total);
+    });
+    this.setUploadProgress(0, 0);
+    if (!res) return;
+    if (res.addedCount > 0) {
+      const fn = t('photoAddedToast', lang);
+      this.callbacks.onToast?.(typeof fn === 'function' ? fn(res.addedCount) : `+${res.addedCount}`, 2400);
+    }
+    if (res.overflow > 0) {
+      const fn = t('photoLimitToast', lang);
+      setTimeout(() => {
+        this.callbacks.onToast?.(typeof fn === 'function' ? fn(MAX_PHOTOS) : `Max ${MAX_PHOTOS}`, 3000);
+      }, 900);
+    }
+  }
+
+  /** 单一数据源：读取当前表单最新文字 + 特效/音乐 + 最新 12 张照片并写入 cardState */
+  readFormData() {
+    const to = document.getElementById('inp-to')?.value.trim() || '';
+    const from = document.getElementById('inp-from')?.value.trim() || '';
+    const msg = document.getElementById('inp-msg')?.value.trim() || '';
+    const postmark = document.getElementById('inp-postmark')?.value.trim() || '';
+    const headerStyle = document.getElementById('inp-header-style')?.value || 'mc';
+    const fx = resolveEffectId(document.getElementById('inp-effect-style')?.value || 'starlight');
+    const bgm = resolveTrackId(document.getElementById('inp-bgm-style')?.value || 'skyCity');
+    const rawLang = document.getElementById('inp-card-lang')?.value || getLang();
+    const lang = SUPPORTED_LANGS.includes(rawLang) ? rawLang : 'en';
+    const activeThemeBtn = document.querySelector('.ld-theme-btn.active');
+    const theme = resolveThemeId(activeThemeBtn?.dataset.theme || 'classicRed');
+    const photos = this.callbacks.getPhotos?.() || [];
+    const { tokens, hasLocalOnly } = serializePhotosForUrl(photos);
+    cardState.update({ to, from, msg, postmark, headerStyle, fx, bgm, lang, theme, photos });
+    return {
+      to,
+      from,
+      msg,
+      postmark,
+      headerStyle,
+      fx,
+      fxShort: effectToShortCode(fx),
+      bgm,
+      bgmShort: trackToShortCode(bgm),
+      lang,
+      theme,
+      photos,
+      photoTokens: tokens,
+      hasLocalOnly,
+    };
+  }
+
+  /** 若已解锁且已生成过链接，任意文案/照片/特效/音乐改动均自动静默刷新链接，杜绝旧链接 */
+  async refreshGeneratedLinkIfShown() {
+    if (!this.unlocked || !this.resultBox || this.resultBox.hidden) return;
+    const data = this.readFormData();
+    if (!data.to || !data.from || !data.msg) return;
+    const encoded = await encodeCardPayload(data);
+    const base = `${location.origin}${location.pathname.replace(/index\.html$/, '')}`;
+    this.lastGeneratedUrl = `${base}?card=${encoded}`;
+    this.lastPayload = data;
+    const urlInput = document.getElementById('generated-url');
+    if (urlInput) urlInput.value = this.lastGeneratedUrl;
+  }
+
+  async generateShareLink() {
+    const data = this.readFormData();
+    const uiLang = getLang();
+    if (!data.to || !data.from || !data.msg) {
+      this.callbacks.onToast?.(t('formRequired', uiLang), 2600);
+      return;
+    }
+
+    const encoded = await encodeCardPayload(data);
+    const base = `${location.origin}${location.pathname.replace(/index\.html$/, '')}`;
+    const fullUrl = `${base}?card=${encoded}`;
+
+    this.lastGeneratedUrl = fullUrl;
+    this.lastPayload = data;
+
+    const urlInput = document.getElementById('generated-url');
+    if (urlInput) urlInput.value = fullUrl;
+    if (this.resultBox) {
+      this.resultBox.hidden = false;
+      this.resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    if (data.hasLocalOnly && !isCloudinaryConfigured()) {
+      this.callbacks.onToast?.(t('photoLocalOnlyWarn', uiLang), 4500);
+    }
+  }
+
+  openPayModal() {
+    if (!this.payModal) return;
+    const errEl = document.getElementById('pay-error');
+    if (errEl) errEl.textContent = '';
+    this.payModal.classList.add('open');
+    setTimeout(() => document.getElementById('inp-access-code')?.focus(), 120);
+  }
+
+  closePayModal() {
+    this.payModal?.classList.remove('open');
+  }
+
+  async handleVerifyCode() {
+    const input = document.getElementById('inp-access-code');
+    const errEl = document.getElementById('pay-error');
+    const code = input?.value.trim() || '';
+    const lang = getLang();
+
+    const ok = await verifyAccessCode(code, COMMERCE_CONFIG.VALID_CODE_HASHES);
+    if (!ok) {
+      if (errEl) errEl.textContent = t('codeInvalid', lang);
+      return;
+    }
+
+    if (errEl) errEl.textContent = '';
+    this.saveUnlockedState();
+    this.closePayModal();
+    this.callbacks.onToast?.(t('codeSuccess', lang), 3200);
+    await this.generateShareLink();
+  }
+
+  async copyText(str, okMsg) {
+    try {
+      await navigator.clipboard.writeText(str);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    this.callbacks.onToast?.(okMsg, 2600);
+  }
+
+  bindEvents() {
+    // 一键中英快速切换
+    document.querySelectorAll('.lang-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => toggleLang());
+    });
+    // 4 语言选择器（EN / 中文 / FR / ES）
+    document.querySelectorAll('.lang-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.lang) setLang(btn.dataset.lang);
+      });
+    });
+
+    document.getElementById('inp-card-lang')?.addEventListener('change', (e) => {
+      e.target.dataset.userTouched = '1';
+    });
+
+    document.getElementById('inp-msg')?.addEventListener('input', () => {
+      this.updateMsgCounter();
+      this.refreshGeneratedLinkIfShown();
+    });
+    ['inp-to', 'inp-from', 'inp-postmark', 'inp-header-style', 'inp-card-lang', 'inp-bgm-style'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', () => this.refreshGeneratedLinkIfShown());
+    });
+    document.getElementById('inp-effect-style')?.addEventListener('change', (e) => {
+      const fx = resolveEffectId(e.target.value);
+      this.callbacks.onEffectPreview?.(fx);
+      this.refreshGeneratedLinkIfShown();
+    });
+
+    // 场景祝福一键填充（按所选贺卡语言 EN/ZH/FR/ES 自动匹配地道文案）
+    document.querySelectorAll('.ld-tpl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tpl = MESSAGE_TEMPLATES[btn.dataset.tpl];
+        if (!tpl) return;
+        document.querySelectorAll('.ld-tpl-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        const cardLang = document.getElementById('inp-card-lang')?.value || getLang();
+        const msgEl = document.getElementById('inp-msg');
+        const pmEl = document.getElementById('inp-postmark');
+        if (msgEl) {
+          msgEl.value = tpl.msg[cardLang] || tpl.msg.en;
+          this.updateMsgCounter();
+          msgEl.focus();
+        }
+        if (pmEl && !pmEl.value.trim()) {
+          pmEl.value = tpl.postmark[cardLang] || tpl.postmark.en;
+        }
+      });
+    });
+
+    // 4 套完整冬日场景实时联动背后 3D 圣诞树
+    document.querySelectorAll('.ld-theme-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const themeId = resolveThemeId(btn.dataset.theme);
+        document.querySelectorAll('.ld-theme-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        document.body.dataset.theme = themeId;
+        this.callbacks.onThemePreview?.(themeId);
+      });
+    });
+
+    // 12 张照片管理：点击上传、拖拽上传、清空、恢复示例图
+    const fileInput = document.getElementById('ld-photo-input');
+    const dropZone = document.getElementById('ld-photo-drop');
+    document.getElementById('ld-photo-add-btn')?.addEventListener('click', () => fileInput?.click());
+    dropZone?.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      fileInput?.click();
+    });
+    fileInput?.addEventListener('change', async (e) => {
+      const files = e.target.files;
+      e.target.value = '';
+      if (files?.length) await this.handlePhotoFiles(files);
+    });
+    if (dropZone) {
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('dragover');
+        });
+      });
+      dropZone.addEventListener('drop', async (e) => {
+        const files = e.dataTransfer?.files;
+        if (files?.length) await this.handlePhotoFiles(files);
+      });
+    }
+    document.getElementById('ld-photo-clear-btn')?.addEventListener('click', async () => {
+      await this.callbacks.clearPhotos?.();
+      this.callbacks.onToast?.(t('photoClearedToast', getLang()), 1800);
+    });
+    document.getElementById('ld-photo-restore-btn')?.addEventListener('click', async () => {
+      await this.callbacks.restorePresets?.();
+      this.callbacks.onToast?.(t('photoRestoredToast', getLang()), 2000);
+    });
+
+    // 实时预览演示按钮（如买家已在表单填写了自定义文字，则实时带入最新编辑结果，否则带入当前语言默认演示）
+    document.getElementById('ld-demo-btn')?.addEventListener('click', () => {
+      const form = this.readFormData();
+      const uiLang = getLang();
+      const hasTyped = Boolean(form.to || form.from || form.msg);
+      const lang = hasTyped ? form.lang : uiLang;
+      this.callbacks.onPreviewDemo?.({
+        to: form.to || t('demoCardTo', lang),
+        from: form.from || t('demoCardFrom', lang),
+        msg: form.msg || t('demoCardMsg', lang),
+        postmark: form.postmark || t('demoPostmark', lang),
+        headerStyle: form.headerStyle,
+        fx: form.fx,
+        bgm: form.bgm,
+        lang,
+        theme: form.theme,
+        photos: form.photos,
+      });
+    });
+
+    // 解锁并生成专属链接
+    document.getElementById('btn-generate-card')?.addEventListener('click', async () => {
+      const data = this.readFormData();
+      if (!data.to || !data.from || !data.msg) {
+        this.callbacks.onToast?.(t('formRequired', getLang()), 2600);
+        return;
+      }
+      if (!this.unlocked) {
+        this.openPayModal();
+      } else {
+        await this.generateShareLink();
+      }
+    });
+
+    // 三币种切换（¥4.99 CNY / €1.99 EUR / $1.99 USD）
+    document.querySelectorAll('.pay-curr-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const curr = tab.dataset.currency;
+        if (!COMMERCE_CONFIG.PRICING?.[curr]) return;
+        this.currency = curr;
+        this.currencyUserTouched = true;
+        this.renderPricingCard(getLang());
+      });
+    });
+
+    document.getElementById('btn-verify-code')?.addEventListener('click', () => this.handleVerifyCode());
+    document.getElementById('inp-access-code')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.handleVerifyCode();
+      }
+    });
+
+    this.payModal?.addEventListener('click', (e) => {
+      if (e.target === this.payModal || e.target.classList.contains('modal-close')) {
+        this.closePayModal();
+      }
+    });
+
+    // 复制链接 / WhatsApp / 邀请文案 / 预览我的贺卡（每次读取最新单一数据源确保同步！）
+    document.getElementById('btn-copy-link')?.addEventListener('click', () => {
+      if (!this.lastGeneratedUrl) return;
+      this.copyText(this.lastGeneratedUrl, t('copiedToast', getLang()));
+    });
+
+    document.getElementById('btn-share-wa')?.addEventListener('click', () => {
+      if (!this.lastGeneratedUrl || !this.lastPayload) return;
+      const fn = t('waShareTemplate', this.lastPayload.lang);
+      const text = typeof fn === 'function' ? fn(this.lastPayload.to, this.lastGeneratedUrl) : this.lastGeneratedUrl;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    });
+
+    document.getElementById('btn-share-wx')?.addEventListener('click', () => {
+      if (!this.lastGeneratedUrl || !this.lastPayload) return;
+      const fn = t('wechatShareTemplate', this.lastPayload.lang);
+      const text = typeof fn === 'function' ? fn(this.lastPayload.to, this.lastGeneratedUrl) : this.lastGeneratedUrl;
+      this.copyText(text, t('wechatCopiedToast', getLang()));
+    });
+
+    document.getElementById('btn-preview-mine')?.addEventListener('click', () => {
+      const latest = this.readFormData();
+      this.callbacks.onPreviewCard?.(latest.to ? latest : this.lastPayload);
+    });
+
+    // Module 6：Email 直接发送信封（支持 EmailJS/API 直发 + 一键系统邮箱 + Gmail 网页版）
+    const sendEmailBtn = document.getElementById('btn-send-email');
+    sendEmailBtn?.addEventListener('click', async () => {
+      const uiLang = getLang();
+      const email = document.getElementById('inp-email-to')?.value.trim() || '';
+      if (!isValidEmail(email)) {
+        this.callbacks.onToast?.(t('emailInvalid', uiLang), 2400);
+        document.getElementById('inp-email-to')?.focus();
+        return;
+      }
+      if (!this.lastGeneratedUrl || !this.lastPayload) {
+        await this.generateShareLink();
+        if (!this.lastGeneratedUrl) return;
+      }
+      sendEmailBtn.disabled = true;
+      sendEmailBtn.textContent = t('emailSending', uiLang);
+      try {
+        const res = await sendEnvelopeEmail({
+          toEmail: email,
+          toName: this.lastPayload.to,
+          fromName: this.lastPayload.from,
+          message: this.lastPayload.msg,
+          cardUrl: this.lastGeneratedUrl,
+          lang: this.lastPayload.lang,
+        });
+        this.callbacks.onToast?.(
+          res.mode === 'mailto' ? t('emailOpenedClient', uiLang) : t('emailSentDirect', uiLang),
+          3600
+        );
+      } catch {
+        this.callbacks.onToast?.(t('emailSendFail', uiLang), 3400);
+      } finally {
+        sendEmailBtn.disabled = false;
+        sendEmailBtn.textContent = t('emailSendBtn', getLang());
+      }
+    });
+
+    document.getElementById('btn-open-gmail')?.addEventListener('click', () => {
+      const uiLang = getLang();
+      if (!this.lastGeneratedUrl || !this.lastPayload) return;
+      const email = document.getElementById('inp-email-to')?.value.trim() || '';
+      const url = buildGmailUrl({
+        toEmail: email,
+        toName: this.lastPayload.to,
+        fromName: this.lastPayload.from,
+        message: this.lastPayload.msg,
+        cardUrl: this.lastGeneratedUrl,
+        lang: this.lastPayload.lang,
+      });
+      window.open(url, '_blank', 'noopener');
+    });
+  }
+}

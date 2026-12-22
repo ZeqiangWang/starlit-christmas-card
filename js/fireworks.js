@@ -37,8 +37,12 @@ export class FireworksOverlay {
   }
 
   resize() {
-    this.width = this.canvas.width = window.innerWidth;
-    this.height = this.canvas.height = window.innerHeight;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+    this.canvas.width = Math.max(1, Math.floor(this.width * this.dpr));
+    this.canvas.height = Math.max(1, Math.floor(this.height * this.dpr));
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.scale = Math.min(this.width, this.height) / 900;
   }
 
@@ -110,10 +114,41 @@ export class FireworksOverlay {
     });
   }
 
-  updateAndDraw() {
+  /** 切换或聚焦回忆照片时的轻柔暖金光尘过渡特效 */
+  spawnPhotoSparkle() {
+    const cx = this.width * 0.5;
+    const cy = this.height * 0.46;
+    const colors = [
+      { r: 255, g: 234, b: 178 },
+      { r: 255, g: 248, b: 228 },
+      { r: 255, g: 196, b: 158 },
+    ];
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const spd = (2.2 + Math.random() * 5.2) * this.scale;
+      this.particles.push({
+        x: cx + Math.cos(ang) * 42 * this.scale,
+        y: cy + Math.sin(ang) * 52 * this.scale,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.5 * this.scale,
+        life: 36 + Math.random() * 24,
+        maxLife: 60,
+        friction: 0.93,
+        gravity: 0.018 * this.scale,
+        width: (1.5 + Math.random() * 1.4) * this.scale,
+        color: colors[i % colors.length],
+        trail: [],
+      });
+    }
+  }
+
+  updateAndDraw(dt = 1 / 60) {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
     if (!this.particles.length) return;
+
+    // 帧率无关步长：60Hz 时 step≈1.0，120Hz 高刷屏 step≈0.5，物理速度完全一致
+    const step = Math.min(Math.max(dt, 0.001), 0.05) * 60;
 
     ctx.globalCompositeOperation = 'lighter';
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -121,12 +156,13 @@ export class FireworksOverlay {
       p.trail.push({ x: p.x, y: p.y });
       if (p.trail.length > 14) p.trail.shift();
 
-      p.vx *= p.friction;
-      p.vy *= p.friction;
-      p.vy += p.gravity;
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life -= 1;
+      const damp = Math.pow(p.friction, step);
+      p.vx *= damp;
+      p.vy *= damp;
+      p.vy += p.gravity * step;
+      p.x += p.vx * step;
+      p.y += p.vy * step;
+      p.life -= step;
 
       if (p.life <= 0) {
         this.particles.splice(i, 1);

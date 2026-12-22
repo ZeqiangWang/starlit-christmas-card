@@ -1,34 +1,61 @@
-# 🎄 星光圣诞贺卡 · 银河与记忆手势互动模板
+# 🎄 星光圣诞手势互动贺卡 · 商业化中英双语版
 
-融合两个开源项目优点重制的浪漫手势互动圣诞贺卡网页，支持 **电脑摄像头 + 手机前置摄像头** 实时手势操控，也支持触屏左右滑动与鼠标完整体验。
+可商业化售卖的中英双语 3D 圣诞手势互动贺卡 Web 应用，**零构建纯静态架构**，支持一键部署到 **GitHub Pages** 与 **Vercel**，适配 iOS Safari、Android Chrome 及桌面端摄像头。
 
-- **在线体验（HTTPS，手机与电脑通用）**：<https://zeqiangwang.github.io/starlit-christmas-card/>
+- **在线地址**：<https://zeqiangwang.github.io/starlit-christmas-card/>
 
-## 三重场景与专属轻音乐
+---
 
-| 触发方式 | 视觉场景 | 背景轻音乐 |
+## 核心功能亮点
+
+### 1. 双视图路由架构（制作售卖页 vs 收件人沉浸贺卡页）
+- **默认首页（无 `?card=` 参数）**：
+  - 自动按浏览器语言切换 **中文 / English**，支持顶部一键切换。
+  - **免费演示区**：一键预览「3D 火漆信封 → 弹出卡片 → 手势圣诞树」全流程。
+  - **专属贺卡定制表单**：填写 `To`、`From`、多行 `Message`、贺卡语言（中/英）以及 3 套高级圣诞主题（**经典红金 / 松绿香槟金 / 午夜蓝银**，实时联动 3D 树光效）。
+  - **商业付费解锁**：支持中区（爱发电/面包多等）与海外区（Lemon Squeezy / Gumroad）双支付链接配置，**SHA-256 哈希比对校验卡密**（源码不暴露明文卡密），解锁后将贺卡数据压缩编码为 `?card=...` 专属链接，支持一键复制、WhatsApp 转发与微信转发文案复制。
+- **收件人模式（带 `?card=<payload>` 参数）**：
+  1. **第一幕 · 3D 火漆信封**：深色微光飘雪 + 纸纹立体圣诞信封 + 浮雕雪花火漆印章，点击触发光尘消散与 3D 翻盖。
+  2. **第二幕 · 弹出复古圣诞卡片**：优雅排版展示专属 `To` / `Message` / `From`（英文配 `Playfair Display` & `Great Vibes`）。
+  3. **第三幕 · 无缝切入 3D 手势圣诞树**：点击按钮同一用户手势同步触发背景轻音乐与摄像头授权，角落悬浮「💌 查看贺卡」随时回看。
+
+### 2. 三重 3D 场景、五大手势与纯净三首轻音乐
+| 场景 / 手势 | 视觉特效 | 背景轻音乐 |
 | --- | --- | --- |
-| **主界面 / 🖐 张手静止** | 38,000 颗粒子圣诞树 + 双螺旋光带 + 横向光晕 + 飘雪 | **《天空之城》** |
-| **✊ 握紧拳头** | 璀璨旋转的 3D 四旋臂 **星光银河系** + 宇宙星云 + 银核星芒 | **《卡农》** |
-| **💗 单手 / 双手比心** | 盛大浪漫 **心形与柳枝烟花** + 弧形 3D **记忆照片画廊** | **赵海洋《瞬间的永恒》** |
-| **✌️ 两个手指张开** | 一张一张翻看我们的回忆照片（保持可连续翻页） | **赵海洋《瞬间的永恒》** |
-| **👋 手掌左滑（或右滑）** | 记忆照片丝滑向左滑切下一张（右滑回上一张，手机触屏也支持左右滑） | **赵海洋《瞬间的永恒》** |
+| **主界面 / 🖐 张手静止** | 38,000 颗粒子圣诞树 + 双螺旋光带 + 横向光晕 + 流星 | **《天空之城》** |
+| **✊ 握紧拳头** | 3D 四旋臂旋转 **星光银河系** + 宇宙星云 + 银核星芒 | **《卡农》** |
+| **💗 单手 / 双手比心** | 盛大心形与柳枝烟花 + 弧形 3D **记忆照片画廊** | **赵海洋《瞬间的永恒》（纯钢琴）** |
+| **✌️ 两指张开 / 👋 手掌左滑** | 一张一张翻看 / 左滑切图（支持手机触屏左右滑） | 无叮咚系统音 |
 
-> 所有三首轻音乐均内置了高质感 Web Audio 乐器演奏（八音盒/竖琴/柔焦钢琴 + 温暖弦乐铺底 + 音乐厅回声混响），零配置开箱即听；也可在 `js/card-config.js` 或页面右下角「⚙️ 定制」中一键替换为你自己的 MP3！
+### 3. 微信 / WhatsApp 转发卡片与内置浏览器容错
+- 内置规范 OpenGraph + Twitter Card 元标签与 `1200×630px` 圣诞火漆封面图 [`public/og-cover.jpg`](./public/og-cover.jpg)。
+- 检测到微信 / WhatsApp 等内置浏览器或摄像头权限受限时，弹出优雅的双语引导遮罩（引导在 Safari / Chrome 打开），同时完整保留触屏点击/滑动降级模式。
 
-## 核心视觉与光效
-- **GPU 顶点着色器多态粒子**：桌面 38,000 / 手机 18,000 颗星芒粒子，单 `THREE.Points` 完成 **圣诞树 ⇄ 旋转 3D 银河系 ⇄ 星海背景** 平滑插值。
-- **加法混合（AdditiveBlending）+ 辉光（UnrealBloomPass）+ 横向光晕（Anamorphic Flare）+ 双螺旋光带**。
-- **3 套可切换主题**：`鎏金玫瑰`、`星夜翠绿`、`午夜香槟`。
+---
 
-## 快速换素材定制（给不同的人做一张）
-1. **可视化定制**：打开网页 → 点击右下角 `⚙️ 定制`，直接改收卡人、祝福语、信件、上传你们的照片、替换三首轻音乐 MP3，点击「导出配置 JSON」。
-2. **文件定制**：将照片放入 `assets/photos/`、音频放入 `assets/audio/`，编辑 `js/card-config.js` 即可。
+## 商业化配置指南（上线必改 3 处）
 
-## 本地运行
-- **Windows**：双击 `start.bat` 后浏览器打开 `http://127.0.0.1:8788`。
-- **手机端摄像头手势**：直接访问 HTTPS 网址（GitHub Pages / Cloudflare Pages / Vercel）。
+1. **修改支付链接、价格与卡密哈希**：编辑 [`src/config/commerce.js`](./src/config/commerce.js)
+   - 修改 `CN_PAY_URL` / `EN_PAY_URL` 及价格文案；
+   - 运行批量卡密生成脚本生成你的正式卡密与 SHA-256 哈希数组，替换 `VALID_CODE_HASHES`：
+     ```powershell
+     # Windows（零依赖 PowerShell）
+     powershell -ExecutionPolicy Bypass -File .\scripts\generate-codes.ps1 -Count 50 -Prefix XMAS26
 
-## 参考项目与开源协议
-- 参考自 [Timo8848/gesture-Christmas_tree-3d_with_photo](https://github.com/Timo8848/gesture-Christmas_tree-3d_with_photo) 与 [wangxj26/starlit-christmas-tree](https://github.com/wangxj26/starlit-christmas-tree)。
-- 本项目遵循 **Apache License 2.0**（见 `LICENSE` 与 `NOTICE`）。
+     # 或 Node.js
+     node scripts/generate-codes.mjs 50 XMAS26
+     ```
+   - 默认预置的测试兑换码：`XMAS-2026-VIP`、`STAR-DEMO-8888`（正式售卖前请移除）。
+2. **替换 OpenGraph 绝对域名**：如果你部署到 **Vercel** 或绑定了自定义域名，请把 [`index.html`](./index.html) 中 `og:url`、`og:image`、`twitter:image` 的域名前缀替换成你的正式 HTTPS 域名（WhatsApp 必须抓取完整绝对 URL）。
+3. **部署**：
+   - **GitHub Pages**：推送到 `main` 分支根目录即可自动发布。
+   - **Vercel**：在 Vercel 导入本仓库，Framework Preset 选 `Other`（无需构建命令），项目自带 [`vercel.json`](./vercel.json) 自动配置 `.wasm`/`.mjs`/`.task` 响应头。
+
+---
+
+## 本地启动预览
+- **Windows**：双击 `start.bat`（自动运行 `serve.ps1` 并打开 `http://127.0.0.1:8788/`）
+- **其他系统**：`python3 serve.py` 后访问 `http://127.0.0.1:8788/`
+
+## 开源协议与致谢
+- 遵循 **Apache License 2.0**（见 [`LICENSE`](./LICENSE) 与 [`NOTICE`](./NOTICE)）。

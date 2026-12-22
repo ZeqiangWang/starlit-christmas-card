@@ -949,10 +949,11 @@ export class ChristmasTreeScene {
     this.uniforms.uTime.value = elapsed;
 
     // TREE (morph=0, galaxy=0) ↔ GALAXY (galaxy=1) ↔ MEMORIES (morph=1, galaxy=0)
+    // 指数衰减插值：60Hz 与 120Hz 高刷屏变形丝滑度完全一致
     const targetMorph = state.mode === 'MEMORIES' ? 1 : 0;
     const targetGalaxy = state.mode === 'GALAXY' ? 1 : 0;
-    this.uniforms.uMorph.value += (targetMorph - this.uniforms.uMorph.value) * Math.min(1, 2.1 * dt);
-    this.uniforms.uGalaxy.value += (targetGalaxy - this.uniforms.uGalaxy.value) * Math.min(1, 1.85 * dt);
+    this.uniforms.uMorph.value += (targetMorph - this.uniforms.uMorph.value) * (1 - Math.exp(-2.6 * dt));
+    this.uniforms.uGalaxy.value += (targetGalaxy - this.uniforms.uGalaxy.value) * (1 - Math.exp(-2.2 * dt));
 
     const k = Math.max(this.uniforms.uMorph.value, this.uniforms.uGalaxy.value);
     const g = this.uniforms.uGalaxy.value;

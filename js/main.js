@@ -1,455 +1,645 @@
 /**
- * 圣诞手势贺卡主入口：
- * 三大浪漫互动场景 + 自动场景配乐：
- *   1. 主界面（TREE）    ：星光粒子圣诞树         → 背景轻音乐《天空之城》
- *   2. ✊ 握拳（GALAXY）  ：璀璨 3D 旋涡星光银河系 → 背景轻音乐《卡农》
- *   3. 💗 比心（MEMORIES）：盛大烟花 + 很多记忆照片 → 背景轻音乐《瞬间的永恒》（赵海洋）
- *      - ✌️ 两指张开：一张一张翻看回忆照片
- *      - 👋 手掌左滑：照片向左滑切下一张（右滑切上一张，触屏同样支持左右滑动）
- *      - 🖐 张手静止：回到主界面星光圣诞树（《天空之城》）
+ * 双引擎严格单特效互斥主入口：
+ * - 完整保留 zeqiangwang.github.io/starlit-christmas-card 的原版 3D 星光粒子圣诞树 + 4 旋臂星光银河系
+ *   + 3D 拍立得记忆照片 + 原版三首配乐（《天空之城》/《卡农》/ 赵海洋《瞬间的永恒》纯钢琴）
+ * - 同时提供 3 套极轻量化 2D 新特效（时空胶囊 / 慢镜圣诞烟花 / 暖冬祈愿灯与落雪）与 3 首圣诞氛围新曲
+ * - 严格互斥调度：3D Starlit 运行时彻底暂停 2D 引擎；切入 2D 特效时彻底暂停 Three.js 并 display:none 隐藏；
+ *   信封/贺卡幕期间同样暂停底层渲染，实现既震撼华丽又丝滑不卡顿的真机体验！
  */
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-
-import { CARD_CONFIG } from './card-config.js';
-import { SCENE_CONFIG, STATE, GESTURE_LABELS } from './config.js';
-import { ChristmasTreeScene } from './tree.js';
-import { PhotoWall } from './photos.js';
-import { FireworksOverlay } from './fireworks.js';
+import { STATE, resolveThemeId } from './config.js';
+import { Starlit3DController } from './starlit-3d.js';
+import { EffectsEngine } from './effects-engine.js';
 import { GestureController } from './gestures.js';
-import { audioEngine, TRACK_META } from './audio.js';
-import { CardUI } from './ui.js';
+import { audioEngine } from './audio.js';
+import { decodeCardPayload } from './codec.js';
+import { getLang, onLangChange, t } from './i18n.js';
+import { RecipientEnvelope } from './envelope.js';
+import { LandingStudio } from './landing.js';
+import { cardState, resolveEffectId } from './card-state.js';
+import { resolveTrackId } from '../src/config/audio.js';
+import {
+  MAX_PHOTOS,
+  getPresetPhotos,
+  loadLocalPhotos,
+  saveLocalPhotos,
+  processPhotoFiles,
+  hydratePhotosFromTokens,
+} from '../src/services/photoStorage.js';
 
-const DEMO_MODE = new URLSearchParams(location.search).has('demo');
+const URL_PARAMS = new URLSearchParams(location.search);
+const RAW_CARD_PARAM = URL_PARAMS.get('card');
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let scene, camera, renderer, composer, controls, mainGroup;
-let treeScene, photoWall, fireworks, gestures, ui;
-const clock = new THREE.Clock();
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-let pointerDownPos = { x: 0, y: 0, t: 0 };
-let nextMemoryFireworkAt = 0;
+let starlit3d, engine2d, gestures, envelope, landing;
+let activeEffect = 'starlight';
+let userLockedTrack = false; // 若用户手动选了特定歌曲则不随 3D 模式自动切歌；默认 skyCity 保留原版自动切歌体验
+let photosList = [];
+let toastTimer = null;
+let whisperTimer = null;
+let idleTimer = null;
+let pointerDown = { x: 0, y: 0, t: 0 };
+let switchTimer = null;
 
-function fitCamera() {
-  const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-  const vFov = THREE.MathUtils.degToRad(camera.fov);
-  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-  const H = SCENE_CONFIG.particles.treeHeight + 19;
-  const W = SCENE_CONFIG.particles.treeRadius * 2 + 10;
-  const dH = H / 2 / Math.tan(vFov / 2);
-  const dW = W / 2 / Math.tan(hFov / 2);
-  const dist = Math.max(54, dH, dW);
-  SCENE_CONFIG.camera.z = dist;
-  camera.position.z = dist;
+function showToast(msg, dur = 2400) {
+  const el = document.getElementById('toast');
+  if (!el || !msg) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), dur);
 }
 
-function getTrackForMode(mode) {
-  if (mode === 'GALAXY') return 'canon';
-  if (mode === 'MEMORIES') return 'eternalMoment';
-  return 'skyCity';
+function applyThemeEverywhere(themeId) {
+  const id = resolveThemeId(themeId);
+  STATE.activeTheme = id;
+  document.body.dataset.theme = id;
+  starlit3d?.setTheme(id);
+  engine2d?.setTheme(id);
 }
 
-function setMode(nextMode, opts = {}) {
-  const prev = STATE.mode;
-  const changed = prev !== nextMode;
+/** 严格单特效互斥切换（带缓慢渐进过渡，绝不同时跑 3D + 2D 两套引擎） */
+function activateEffect(effectId, immediate = false) {
+  const next = resolveEffectId(effectId);
+  const canvas2d = document.getElementById('scene-canvas');
+  const container3d = document.getElementById('canvas-container');
+  const fwCanvas = document.getElementById('fireworks-canvas');
 
-  STATE.mode = nextMode;
-  const nextTrack = getTrackForMode(nextMode);
-  STATE.activeTrack = nextTrack;
-  audioEngine.switchTrack(nextTrack);
+  const applyNow = () => {
+    activeEffect = next;
+    cardState.update({ fx: next });
 
-  if (nextMode === 'TREE') {
-    STATE.focusTarget = null;
-    ui.hidePhotoFocus();
-    if (!STATE.cameraActive) {
-      ui.setStatus('🎄 星光圣诞树 · 背景轻音乐《天空之城》');
-    }
-  } else if (nextMode === 'GALAXY') {
-    STATE.hasExpandedOnce = true;
-    STATE.focusTarget = null;
-    ui.hidePhotoFocus();
-    if (changed) {
-      ui.showToast('🌌 握拳幻化银河系 · 轻音乐《卡农》', 2800);
-    }
-    if (!STATE.cameraActive) {
-      ui.setStatus('🌌 星光银河系 · 背景轻音乐《卡农》');
-    }
-  } else if (nextMode === 'MEMORIES') {
-    STATE.hasExpandedOnce = true;
-    const total = photoWall.items.length;
-    if (total > 0) {
-      const idx = typeof opts.index === 'number'
-        ? ((opts.index % total) + total) % total
-        : ((Math.max(0, STATE.photoIndex) % total) + total) % total;
-      STATE.photoIndex = idx;
-      STATE.focusTarget = photoWall.items[idx].mesh;
-      ui.showPhotoFocus(photoWall.items[idx].meta, idx, total);
+    if (next === 'starlight') {
+      engine2d.stop();
+      if (canvas2d) canvas2d.style.display = 'none';
+      starlit3d.start();
     } else {
-      ui.hidePhotoFocus();
-      ui.openModal('modal-photos');
-      ui.showToast('还没有照片，直接从手机相册上传即可展示', 2600);
+      starlit3d.pause();
+      if (canvas2d) canvas2d.style.display = 'block';
+      engine2d.switchEffect(next, immediate || !engine2d.running);
+      engine2d.start();
     }
-    if (opts.fireworks || changed) {
-      fireworks.spawnHeartBurst();
-      setTimeout(() => fireworks.triggerCelebration(), 380);
-      STATE.heartPulse = 1.0;
-      if (opts.viaHeart) {
-        ui.showToast('💗 烟花绽放 · 记忆照片画廊 · 《瞬间的永恒》', 3200);
-      }
-    }
-    if (!STATE.cameraActive) {
-      ui.setStatus('💗 记忆照片 · ✌️两指翻看 / 👋左滑切图 · 《瞬间的永恒》');
-    }
-  }
 
-  updateDockActive();
-}
+    const modeBtn = document.getElementById('imm-btn-mode');
+    if (modeBtn) modeBtn.hidden = next !== 'starlight';
+    syncPopovers();
+  };
 
-function focusPhoto(index, slideDir = 0) {
-  if (!photoWall.items.length) {
-    ui.showToast('还没有可展示的记忆照片');
+  if (immediate) {
+    clearTimeout(switchTimer);
+    [canvas2d, container3d, fwCanvas].forEach((el) => el?.classList.remove('fx-fading'));
+    applyNow();
     return;
   }
-  const total = photoWall.items.length;
-  const safe = ((index % total) + total) % total;
-  STATE.photoIndex = safe;
-  if (slideDir !== 0) {
-    photoWall.triggerSlide(slideDir);
+
+  // 同为 2D 引擎内部切换，直接使用 EffectsEngine 内置 1.8s 缓动过渡
+  if (activeEffect !== 'starlight' && next !== 'starlight') {
+    activeEffect = next;
+    cardState.update({ fx: next });
+    engine2d.switchEffect(next, false);
+    syncPopovers();
+    return;
   }
-  if (STATE.mode !== 'MEMORIES') {
-    setMode('MEMORIES', { index: safe, fireworks: true });
-  } else {
-    const entry = photoWall.items[safe];
-    STATE.focusTarget = entry.mesh;
-    ui.showPhotoFocus(entry.meta, safe, total);
-    updateDockActive();
+
+  // 3D Starlit ↔ 2D 特效跨引擎切换：柔和淡出 0.65s → 互斥切换引擎 → 柔和渐显 0.85s
+  clearTimeout(switchTimer);
+  [canvas2d, container3d, fwCanvas].forEach((el) => el?.classList.add('fx-fading'));
+  switchTimer = setTimeout(() => {
+    applyNow();
+    requestAnimationFrame(() => {
+      [canvas2d, container3d, fwCanvas].forEach((el) => el?.classList.remove('fx-fading'));
+    });
+  }, 650);
+}
+
+/** 暂停所有底层视觉渲染（信封/贺卡幕期间释放 100% 算力） */
+function pauseBackgroundRender() {
+  starlit3d?.pause();
+  engine2d?.stop();
+}
+
+function resumeActiveEffect() {
+  activateEffect(activeEffect, true);
+}
+
+/** 统一管理 12 张照片数据源（首页、预览抽屉、3D 照片墙、2D 时空胶囊四端实时同步） */
+async function syncPhotosEverywhere(nextList, persistLocal = true) {
+  photosList = (nextList || []).slice(0, MAX_PHOTOS);
+  cardState.update({ photos: photosList });
+  engine2d?.setPhotos(photosList);
+  await starlit3d?.setPhotos(photosList);
+  if (persistLocal) await saveLocalPhotos(photosList);
+  landing?.renderPhotoGrid();
+  landing?.refreshGeneratedLinkIfShown?.();
+  renderPhotoDrawer();
+}
+
+async function addPhotosBatch(files, onProgress = null, persistLocal = true) {
+  const startLen = photosList.length;
+  const res = await processPhotoFiles(files, startLen, (done) => {
+    onProgress?.(Math.min(MAX_PHOTOS, startLen + done), MAX_PHOTOS);
+  });
+  if (res.added.length) {
+    await syncPhotosEverywhere([...photosList, ...res.added], persistLocal);
+  }
+  return { addedCount: res.added.length, overflow: res.overflow, cloudFailed: res.cloudFailed };
+}
+
+function renderPhotoDrawer() {
+  const grid = document.getElementById('photo-wall-grid');
+  const countBadge = document.getElementById('wall-photo-count');
+  if (countBadge) countBadge.textContent = `${photosList.length} / ${MAX_PHOTOS}`;
+  if (!grid) return;
+
+  if (!photosList.length) {
+    grid.innerHTML =
+      `<div class="empty-tip"><p style="margin:0 0 14px">${esc(t('emptyPhotosTip'))}</p>` +
+      `<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">` +
+      `<button type="button" id="empty-upload-btn" class="btn-primary" style="padding:9px 18px;font-size:12.5px;border-radius:999px">${esc(t('emptyPhotosBtn'))}</button>` +
+      `<button type="button" id="empty-restore-btn" class="btn-ghost" style="padding:9px 16px;font-size:12.5px;border-radius:999px">${esc(t('photoRestoreBtn'))}</button>` +
+      `</div></div>`;
+    grid.querySelector('#empty-upload-btn')?.addEventListener('click', () => {
+      document.getElementById('wall-photo-input')?.click();
+    });
+    grid.querySelector('#empty-restore-btn')?.addEventListener('click', async () => {
+      await syncPhotosEverywhere(getPresetPhotos(), !RAW_CARD_PARAM);
+      showToast(t('photoRestoredToast'), 2000);
+    });
+    return;
+  }
+
+  grid.innerHTML = photosList
+    .map(
+      (it, idx) => `
+    <div class="pw-item" data-idx="${idx}">
+      <button type="button" class="pw-del" data-del="${idx}" aria-label="Remove">×</button>
+      <img src="${esc(it.url)}" alt="${esc(it.title || `Photo ${idx + 1}`)}" loading="lazy" />
+    </div>`
+    )
+    .join('');
+
+  grid.querySelectorAll('.pw-del').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.dataset.del);
+      await syncPhotosEverywhere(photosList.filter((_, i) => i !== idx), !RAW_CARD_PARAM);
+      showToast(t('photoRemovedToast'), 1500);
+    });
+  });
+
+  grid.querySelectorAll('.pw-item').forEach((card) => {
+    card.addEventListener('click', () => {
+      const idx = Number(card.dataset.idx);
+      closeAllModals();
+      if (activeEffect === 'starlight') {
+        starlit3d.focusPhoto(idx, 1);
+      } else {
+        if (activeEffect !== 'timeCapsule') activateEffect('timeCapsule', true);
+        engine2d.focusedPhotoIdx = idx;
+      }
+    });
+  });
+}
+
+function closeAllModals() {
+  document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.remove('open'));
+  document.querySelectorAll('.imm-popover').forEach((p) => p.classList.remove('open'));
+  STATE.modalOpen = false;
+}
+
+function openPhotoDrawer() {
+  closeAllModals();
+  renderPhotoDrawer();
+  document.getElementById('modal-photos')?.classList.add('open');
+  STATE.modalOpen = true;
+}
+
+function wakeMinimalHud() {
+  const bar = document.getElementById('imm-corner-bar');
+  if (!bar) return;
+  bar.classList.add('awake');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!document.querySelector('.imm-popover.open')) {
+      bar.classList.remove('awake');
+    }
+  }, 3500);
+}
+
+function showBriefWhisper() {
+  const el = document.getElementById('imm-whisper');
+  if (!el) return;
+  el.textContent = t('immWhisper');
+  el.classList.add('show');
+  clearTimeout(whisperTimer);
+  whisperTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function syncPopovers() {
+  const lang = getLang();
+  const setTxt = (id, key) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t(key, lang);
+  };
+
+  setTxt('pop-fx-title', 'popEffectTitle');
+  setTxt('pop-bgm-title', 'popMusicTitle');
+  setTxt('fx-opt-starlight', 'fxStarlight');
+  setTxt('fx-opt-timeCapsule', 'fxTimeCapsule');
+  setTxt('fx-opt-fireworks', 'fxFireworks');
+  setTxt('fx-opt-lanterns', 'fxLanterns');
+  setTxt('bgm-opt-skyCity', 'bgmSkyCity');
+  setTxt('bgm-opt-canon', 'bgmCanon');
+  setTxt('bgm-opt-eternalMoment', 'bgmEternalMoment');
+  setTxt('bgm-opt-musicBox', 'bgmMusicBox');
+  setTxt('bgm-opt-winterPiano', 'bgmWinterPiano');
+  setTxt('bgm-opt-cozyBells', 'bgmCozyBells');
+  setTxt('bgm-opt-off', 'bgmOff');
+
+  setTxt('photo-modal-title', 'photoModalTitle');
+  setTxt('wall-add-btn', 'photoAddBtn');
+  setTxt('wall-restore-btn', 'photoRestoreBtn');
+  setTxt('wall-clear-btn', 'photoClearBtn');
+  setTxt('wv-title', 'wvTitle');
+  setTxt('wv-desc', 'wvDesc');
+  setTxt('wv-step1', 'wvStep1');
+  setTxt('wv-step2', 'wvStep2');
+  setTxt('wv-touch-btn', 'wvContinueTouch');
+  setTxt('wv-retry-btn', 'wvRetryCam');
+
+  const ownBtn = document.getElementById('imm-btn-own');
+  if (ownBtn) ownBtn.textContent = `+ ${t('makeOwnBtn', lang)}`;
+
+  document.querySelectorAll('.pop-fx-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.fx === activeEffect);
+  });
+  document.querySelectorAll('.pop-bgm-btn').forEach((b) => {
+    const active = audioEngine.playing ? b.dataset.bgm === audioEngine.activeTrack : b.dataset.bgm === 'off';
+    b.classList.toggle('active', active);
+  });
+  document.getElementById('imm-btn-music')?.classList.toggle('active', audioEngine.playing);
+}
+
+/** 进入收件人三幕剧（信封与贺卡幕暂停底层重渲染，进入第三幕再瞬间唤醒选定特效） */
+async function launchRecipientFlow(cardData, isExternalLink = false) {
+  landing.hide();
+  STATE.interactionEnabled = false;
+  pauseBackgroundRender();
+
+  const fx = resolveEffectId(cardData.fx || 'starlight');
+  const bgm = resolveTrackId(cardData.bgm || 'skyCity');
+  const theme = resolveThemeId(cardData.theme || 'classicRed');
+  activeEffect = fx;
+  userLockedTrack = bgm !== 'skyCity';
+
+  applyThemeEverywhere(theme);
+
+  if (isExternalLink) {
+    const hydrated = hydratePhotosFromTokens(cardData.photoTokens);
+    await syncPhotosEverywhere(hydrated !== null ? hydrated : getPresetPhotos(), false);
+  } else if (Array.isArray(cardData.photos)) {
+    await syncPhotosEverywhere(cardData.photos, false);
+  }
+
+  const unified = { ...cardData, theme, fx, bgm };
+  cardState.update(unified);
+  envelope.start(unified);
+  syncPopovers();
+}
+
+async function enterMagicExperience({ withCamera = true, cardData = null } = {}) {
+  document.body.classList.remove('landing-mode', 'recipient-mode');
+  document.body.classList.add('magic-active');
+  STATE.interactionEnabled = true;
+
+  const track = resolveTrackId(cardData?.bgm || cardState.get().bgm || 'skyCity');
+  if (!audioEngine.playing && track !== 'off') {
+    audioEngine.startTrack(track, 1.5);
+  }
+
+  resumeActiveEffect();
+  syncPopovers();
+  showBriefWhisper();
+  wakeMinimalHud();
+
+  if (withCamera) {
+    const ok = await gestures.start();
+    document.getElementById('imm-btn-cam')?.classList.toggle('active', ok);
   }
 }
 
-function stepPhoto(dir, toastMsg = '') {
-  if (!photoWall.items.length) return;
-  const base = STATE.mode === 'MEMORIES' ? STATE.photoIndex : -1;
-  focusPhoto(base + dir, dir);
-  if (toastMsg) ui.showToast(toastMsg, 1400);
+function returnToLanding() {
+  audioEngine.stop(0.45);
+  gestures.stop();
+  closeAllModals();
+  document.getElementById('imm-btn-cam')?.classList.remove('active');
+  document.body.classList.remove('magic-active');
+  STATE.interactionEnabled = false;
+  landing.show();
+  resumeActiveEffect();
 }
 
-function updateDockActive() {
-  document.getElementById('dock-tree')?.classList.toggle('active', STATE.mode === 'TREE');
-  document.getElementById('dock-galaxy')?.classList.toggle('active', STATE.mode === 'GALAXY');
-  document.getElementById('dock-memories')?.classList.toggle('active', STATE.mode === 'MEMORIES');
+function bindMinimalHudEvents() {
+  const togglePop = (id) => {
+    const target = document.getElementById(id);
+    const wasOpen = target?.classList.contains('open');
+    document.querySelectorAll('.imm-popover').forEach((p) => p.classList.remove('open'));
+    if (target && !wasOpen) {
+      target.classList.add('open');
+      syncPopovers();
+    }
+    wakeMinimalHud();
+  };
+
+  document.getElementById('imm-btn-music')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    togglePop('pop-music');
+  });
+  document.getElementById('imm-btn-fx')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    togglePop('pop-effects');
+  });
+  document.getElementById('imm-btn-mode')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (activeEffect === 'starlight') starlit3d.cycleMode();
+    wakeMinimalHud();
+  });
+  document.getElementById('imm-btn-card')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeAllModals();
+    envelope.reopenCard();
+  });
+  document.getElementById('imm-btn-photos')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openPhotoDrawer();
+  });
+  document.getElementById('imm-btn-cam')?.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const ok = await gestures.toggle();
+    document.getElementById('imm-btn-cam')?.classList.toggle('active', ok);
+    wakeMinimalHud();
+  });
+  document.getElementById('imm-btn-own')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    returnToLanding();
+  });
+
+  // 4 套特效慢速互斥切换
+  document.querySelectorAll('.pop-fx-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      activateEffect(btn.dataset.fx, false);
+      closeAllModals();
+    });
+  });
+
+  // 原版三曲 + 圣诞三曲 + 静音平滑切歌
+  document.querySelectorAll('.pop-bgm-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const track = resolveTrackId(btn.dataset.bgm);
+      userLockedTrack = track !== 'skyCity';
+      audioEngine.switchTrack(track);
+      cardState.update({ bgm: track });
+      closeAllModals();
+      syncPopovers();
+    });
+  });
+
+  // 照片管理抽屉事件
+  const wallInput = document.getElementById('wall-photo-input');
+  document.getElementById('wall-add-btn')?.addEventListener('click', () => wallInput?.click());
+  document.getElementById('wall-restore-btn')?.addEventListener('click', async () => {
+    await syncPhotosEverywhere(getPresetPhotos(), !RAW_CARD_PARAM);
+    showToast(t('photoRestoredToast'), 2000);
+  });
+  document.getElementById('wall-clear-btn')?.addEventListener('click', async () => {
+    await syncPhotosEverywhere([], !RAW_CARD_PARAM);
+    showToast(t('photoClearedToast'), 1800);
+  });
+  wallInput?.addEventListener('change', async (e) => {
+    const files = e.target.files;
+    e.target.value = '';
+    if (!files?.length) return;
+    if (photosList.length >= MAX_PHOTOS) {
+      const fn = t('photoLimitToast');
+      showToast(typeof fn === 'function' ? fn(MAX_PHOTOS) : `Max ${MAX_PHOTOS}`, 2600);
+      return;
+    }
+    const wrap = document.getElementById('wall-upload-progress');
+    const fill = document.getElementById('wall-upload-fill');
+    const txt = document.getElementById('wall-upload-text');
+    const res = await addPhotosBatch(
+      files,
+      (done, total) => {
+        if (wrap) wrap.hidden = false;
+        if (fill) fill.style.width = `${Math.min(100, Math.round((done / total) * 100))}%`;
+        const fn = t('photoUploading');
+        if (txt) txt.textContent = typeof fn === 'function' ? fn(done, total) : `${done} / ${total}`;
+      },
+      !RAW_CARD_PARAM
+    );
+    if (wrap) wrap.hidden = true;
+    if (res.addedCount) {
+      const fn = t('photoAddedToast');
+      showToast(typeof fn === 'function' ? fn(res.addedCount) : `+${res.addedCount}`, 2200);
+    }
+    if (res.overflow > 0) {
+      const fn = t('photoLimitToast');
+      setTimeout(() => showToast(typeof fn === 'function' ? fn(MAX_PHOTOS) : `Max ${MAX_PHOTOS}`, 2600), 800);
+    }
+  });
+
+  document.querySelectorAll('.modal-close, .modal-backdrop').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (e.target === el) closeAllModals();
+    });
+  });
+  document.getElementById('wv-touch-btn')?.addEventListener('click', () => {
+    closeAllModals();
+    showToast(t('toastTouchMode'), 2400);
+  });
+  document.getElementById('wv-retry-btn')?.addEventListener('click', async () => {
+    closeAllModals();
+    const ok = await gestures.start();
+    document.getElementById('imm-btn-cam')?.classList.toggle('active', ok);
+  });
+  document.getElementById('btn-cam-flip')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    gestures.flipCamera();
+  });
+
+  // 2D 轻量化画布点击与滑动交互
+  const canvas = document.getElementById('scene-canvas');
+  canvas?.addEventListener('pointerdown', (e) => {
+    pointerDown = { x: e.clientX, y: e.clientY, t: performance.now() };
+    wakeMinimalHud();
+  });
+  canvas?.addEventListener('pointermove', (e) => {
+    if (!STATE.interactionEnabled || activeEffect === 'starlight') return;
+    if (!STATE.hand.detected) {
+      engine2d.setHandInput(
+        (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2,
+        (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2
+      );
+    }
+    wakeMinimalHud();
+  });
+  canvas?.addEventListener('pointerup', (e) => {
+    if (!STATE.interactionEnabled || STATE.modalOpen || activeEffect === 'starlight') return;
+    if (document.querySelector('.imm-popover.open')) {
+      closeAllModals();
+      return;
+    }
+    const dx = e.clientX - pointerDown.x;
+    const dy = e.clientY - pointerDown.y;
+    const dt = performance.now() - pointerDown.t;
+    if (dt < 550 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      engine2d.handleSwipe(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (Math.hypot(dx, dy) < 12) {
+      engine2d.handleTap(e.clientX, e.clientY);
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+    if (e.key === 'Escape') {
+      if (STATE.modalOpen) closeAllModals();
+      else if (activeEffect === 'starlight') starlit3d.setMode('TREE');
+      else engine2d.focusedPhotoIdx = -1;
+    } else if (e.key === 'ArrowRight' && STATE.interactionEnabled) {
+      if (activeEffect === 'starlight') starlit3d.stepPhoto(1);
+      else engine2d.handleSwipe(1);
+    } else if (e.key === 'ArrowLeft' && STATE.interactionEnabled) {
+      if (activeEffect === 'starlight') starlit3d.stepPhoto(-1);
+      else engine2d.handleSwipe(-1);
+    }
+  });
 }
 
 async function init() {
-  if (DEMO_MODE) {
-    document.getElementById('welcome-overlay')?.classList.add('hidden');
-  }
-  STATE.activeTheme = CARD_CONFIG.theme || 'roseGold';
-  audioEngine.configure(CARD_CONFIG.audio);
-
-  const container = document.getElementById('canvas-container');
-  scene = new THREE.Scene();
-
-  camera = new THREE.PerspectiveCamera(
-    SCENE_CONFIG.camera.fov,
-    window.innerWidth / Math.max(window.innerHeight, 1),
-    0.1,
-    1200
-  );
-  camera.position.set(0, 2, SCENE_CONFIG.camera.z);
-  fitCamera();
-
-  renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: false,
-    powerPreference: 'high-performance',
-  });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, SCENE_CONFIG.pixelRatioCap));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
-  container.appendChild(renderer.domElement);
-
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
-
-  scene.add(new THREE.AmbientLight(0xffffff, 1.1));
-  const keyWarm = new THREE.SpotLight(0xffd2a8, 920);
-  keyWarm.position.set(26, 34, 38);
-  keyWarm.angle = 0.6;
-  keyWarm.penumbra = 0.7;
-  scene.add(keyWarm);
-  const rimCool = new THREE.SpotLight(0xa4b8ff, 440);
-  rimCool.position.set(-30, 18, -28);
-  scene.add(rimCool);
-
-  mainGroup = new THREE.Group();
-  mainGroup.position.y = -3.4;
-  scene.add(mainGroup);
-
-  composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(
-    new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.66,
-    0.58,
-    0.72
-  );
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-
-  controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.06;
-  controls.enablePan = false;
-  controls.minDistance = SCENE_CONFIG.camera.minZ;
-  controls.maxDistance = SCENE_CONFIG.camera.maxZ;
-  controls.target.set(0, 1.2, 0);
-  controls.addEventListener('start', () => (STATE.userDragging = true));
-  controls.addEventListener('end', () => (STATE.userDragging = false));
-  controls.update();
-
-  treeScene = new ChristmasTreeScene(scene, mainGroup, STATE.activeTheme);
-  photoWall = new PhotoWall(mainGroup);
-  fireworks = new FireworksOverlay(document.getElementById('fireworks-canvas'), STATE.activeTheme);
-
-  await photoWall.loadFromConfig(CARD_CONFIG.photos);
-
-  // UI 控制器
-  ui = new CardUI(CARD_CONFIG, {
-    onEnter: async (withCamera) => {
-      STATE.interactionEnabled = true;
-      audioEngine.startBgm('skyCity');
-      document.getElementById('btn-bgm')?.classList.add('active');
-      if (withCamera) {
-        const ok = await gestures.start();
-        document.getElementById('dock-camera')?.classList.toggle('active', ok);
-      } else {
-        ui.setStatus('🎄 星光圣诞树 · 正在播放《天空之城》 · 点击下方按钮切换银河与回忆');
-      }
-      setTimeout(() => fireworks.triggerCelebration(), 350);
-    },
-    setMode,
-    focusPhoto,
-    stepPhoto,
-    uploadPhotos: (files) => photoWall.addUploadedFiles(files),
-    removePhoto: (idx) => photoWall.removeAt(idx),
-    clearPhotos: () => photoWall.clearAllAndSave(),
-    syncPhotos: (token) => photoWall.syncToGitHub(token),
-    reloadPhotos: (list) => photoWall.loadFromConfig(list),
-    getPhotos: () => photoWall.items,
-    launchWish: () => {
-      treeScene.launchWishStar();
-      fireworks.spawnWillow(window.innerWidth * 0.5, window.innerHeight * 0.25, 42);
-    },
-    onHeartMemories: () => {
-      STATE.heartUnlocked = true;
-      setMode('MEMORIES', { index: Math.max(0, STATE.photoIndex), fireworks: true, viaHeart: true });
-    },
-    setTheme: (id) => {
-      STATE.activeTheme = id;
-      treeScene.setTheme(id);
-      fireworks.setTheme(id);
-    },
-    toggleCamera: async () => {
-      const btn = document.getElementById('dock-camera');
-      const on = await gestures.toggle();
-      btn?.classList.toggle('active', on);
-    },
-    flipCamera: async () => {
-      await gestures.flipCamera();
-    },
-  });
-
-  // 同步当前播放曲目徽章
-  audioEngine.onTrackChange = (meta) => {
-    ui.updateTrackBadge(meta);
-  };
-  ui.updateTrackBadge(TRACK_META.skyCity);
-
-  // 跨端手势控制器
-  gestures = new GestureController({
-    onStatus: (msg) => ui.setStatus(msg),
-    onToast: (msg, dur) => ui.showToast(msg, dur),
-    onDiag: (txt) => ui.setDiag(txt),
-    onAction: (action) => {
-      if (action === 'FIST') {
-        setMode('GALAXY');
-        ui.flashGestureFx('🌌 星光银河系 · 卡农');
-        ui.setStatus(GESTURE_LABELS.FIST);
-      } else if (action === 'HEART') {
-        STATE.heartUnlocked = true;
-        setMode('MEMORIES', { index: 0, fireworks: true, viaHeart: true });
-        ui.flashGestureFx('💗 烟花与记忆照片 · 瞬间的永恒');
-        ui.setStatus(GESTURE_LABELS.HEART);
-      } else if (action === 'VICTORY') {
-        stepPhoto(1);
-        ui.flashGestureFx('✌️ 翻看下一张回忆');
-        fireworks.spawnWillow(window.innerWidth * (0.25 + Math.random() * 0.5), window.innerHeight * 0.22, 26);
-        ui.setStatus(GESTURE_LABELS.VICTORY);
-      } else if (action === 'SWIPE_LEFT') {
-        stepPhoto(1);
-        ui.flashGestureFx('← 左滑 · 下一张记忆');
-        ui.setStatus(GESTURE_LABELS.SWIPE_LEFT);
-      } else if (action === 'SWIPE_RIGHT') {
-        stepPhoto(-1);
-        ui.flashGestureFx('→ 右滑 · 上一张记忆');
-        ui.setStatus(GESTURE_LABELS.SWIPE_RIGHT);
-      } else if (action === 'OPEN') {
-        if (STATE.mode !== 'TREE') {
-          setMode('TREE');
-          ui.flashGestureFx('🎄 星光圣诞树 · 天空之城');
+  starlit3d = new Starlit3DController(
+    document.getElementById('canvas-container'),
+    document.getElementById('fireworks-canvas'),
+    {
+      onModeChange: (mode) => {
+        // 原版经典体验：自动模式下，树=天空之城、银河=卡农、回忆照片=赵海洋《瞬间的永恒》
+        if (!userLockedTrack && audioEngine.playing) {
+          const track = mode === 'GALAXY' ? 'canon' : mode === 'MEMORIES' ? 'eternalMoment' : 'skyCity';
+          audioEngine.switchTrack(track);
         }
-        ui.setStatus(GESTURE_LABELS.OPEN);
-      }
-    },
-  });
-
-  // 画布交互：支持触屏/鼠标左滑右滑切记忆照片 + 轻点照片放大
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    pointerDownPos = { x: e.clientX, y: e.clientY, t: performance.now() };
-  });
-  renderer.domElement.addEventListener('pointerup', (e) => {
-    if (!STATE.interactionEnabled || STATE.modalOpen) return;
-    const dx = e.clientX - pointerDownPos.x;
-    const dy = e.clientY - pointerDownPos.y;
-    const dt = performance.now() - pointerDownPos.t;
-
-    // 回忆照片模式下，触屏/鼠标快速左滑/右滑直接翻照片！
-    if (STATE.mode === 'MEMORIES' && dt < 550 && Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      if (dx < 0) stepPhoto(1, '← 左滑 · 下一张记忆照片');
-      else stepPhoto(-1, '→ 右滑 · 上一张记忆照片');
-      return;
+      },
+      onActivity: () => wakeMinimalHud(),
+      onClosePopovers: () => closeAllModals(),
     }
+  );
 
-    if (Math.hypot(dx, dy) > 8) return;
-
-    if (STATE.uiHidden) {
-      ui.toggleUIHidden(false);
-      return;
-    }
-
-    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-    raycaster.setFromCamera(pointer, camera);
-
-    const hits = raycaster.intersectObjects(photoWall.getMeshes(), true);
-    if (hits.length > 0) {
-      let obj = hits[0].object;
-      while (obj.parent && obj.parent !== photoWall.group) obj = obj.parent;
-      const idx = photoWall.items.findIndex((it) => it.mesh === obj);
-      if (idx >= 0) {
-        if (STATE.mode === 'MEMORIES' && STATE.photoIndex === idx) {
-          stepPhoto(1);
-        } else {
-          focusPhoto(idx, 1);
-        }
-        return;
-      }
-    }
-
-    if (STATE.mode === 'TREE') setMode('GALAXY');
-    else if (STATE.mode === 'GALAXY') setMode('MEMORIES', { index: 0, fireworks: true, viaHeart: true });
-    else setMode('TREE');
-  });
-
-  // 键盘快捷键
-  window.addEventListener('keydown', (e) => {
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
-    const k = e.key.toLowerCase();
-    if (k === 'h') ui.toggleUIHidden();
-    else if (k === 'd') document.body.classList.toggle('show-diag');
-    else if (k === 'escape') {
-      if (STATE.modalOpen) ui.closeAllModals();
-      else if (STATE.mode !== 'TREE') setMode('TREE');
-    } else if (k === '1') setMode('TREE');
-    else if (k === '2') setMode('GALAXY');
-    else if (k === '3') setMode('MEMORIES', { index: 0, fireworks: true, viaHeart: true });
-    else if (k === 'arrowright' || k === ' ') {
-      if (STATE.mode === 'MEMORIES') {
-        e.preventDefault();
-        stepPhoto(1);
-      } else if (k === ' ') {
-        e.preventDefault();
-        setMode(STATE.mode === 'TREE' ? 'GALAXY' : 'TREE');
-      }
-    } else if (k === 'arrowleft' && STATE.mode === 'MEMORIES') {
-      stepPhoto(-1);
-    }
-  });
+  engine2d = new EffectsEngine(document.getElementById('scene-canvas'));
 
   window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-    camera.updateProjectionMatrix();
-    fitCamera();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    composer.setSize(window.innerWidth, window.innerHeight);
-    treeScene.setPixelRatio(window.devicePixelRatio || 1);
-    fireworks.resize();
+    starlit3d.resize();
+    engine2d.resize();
   });
 
-  const urlMode = new URLSearchParams(location.search).get('mode');
-  if (DEMO_MODE) {
-    document.getElementById('welcome-overlay')?.classList.add('hidden');
-    STATE.interactionEnabled = true;
-    if (urlMode === 'galaxy') setMode('GALAXY');
-    else if (urlMode === 'memories') setMode('MEMORIES', { index: 0, fireworks: true });
-    else ui.setStatus('预览模式 · 🎄圣诞树(天空之城) / ✊银河系(卡农) / 💗烟花回忆(瞬间的永恒)');
+  window.__STARLIT_PERF__ = () => ({
+    fps: activeEffect === 'starlight' ? starlit3d.fps : engine2d.fps,
+    effect: activeEffect,
+    mode3d: STATE.mode,
+    photos: photosList.length,
+    music: audioEngine.activeTrack,
+    playing: audioEngine.playing,
+  });
+
+  if (!RAW_CARD_PARAM || RAW_CARD_PARAM === 'demo') {
+    const local = await loadLocalPhotos();
+    photosList = local && Array.isArray(local.photos) ? local.photos.slice(0, MAX_PHOTOS) : getPresetPhotos();
+    cardState.update({ photos: photosList });
+    engine2d.setPhotos(photosList);
+    await starlit3d.setPhotos(photosList);
   }
 
-  updateDockActive();
-  animate();
-}
+  envelope = new RecipientEnvelope({
+    onActivateMagic: ({ withCamera, cardData }) => enterMagicExperience({ withCamera, cardData }),
+    onReturnHome: () => returnToLanding(),
+  });
 
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const elapsed = clock.elapsedTime;
+  landing = new LandingStudio({
+    onPreviewDemo: (demoCard) => launchRecipientFlow(demoCard, false),
+    onPreviewCard: (customCard) => launchRecipientFlow(customCard, false),
+    onThemePreview: (themeId) => applyThemeEverywhere(themeId),
+    onEffectPreview: (fx) => activateEffect(fx, false),
+    onToast: (msg, dur) => showToast(msg, dur),
+    getPhotos: () => photosList,
+    addPhotos: (files, onProgress) => addPhotosBatch(files, onProgress, true),
+    removePhoto: async (idx) => {
+      await syncPhotosEverywhere(photosList.filter((_, i) => i !== idx), true);
+    },
+    clearPhotos: () => syncPhotosEverywhere([], true),
+    restorePresets: () => syncPhotosEverywhere(getPresetPhotos(), true),
+  });
 
-  // 视角旋转：银河系时可跟随手掌轻倾观赏；回忆画廊时摆正居中；圣诞树时优雅自转
-  if (STATE.mode === 'GALAXY' && STATE.hand.detected && !STATE.userDragging) {
-    const tx = STATE.hand.y * Math.PI * 0.2;
-    const ty = STATE.hand.x * Math.PI * 0.65;
-    STATE.rotation.x += (tx - STATE.rotation.x) * Math.min(1, 2.8 * dt);
-    STATE.rotation.y += (ty - STATE.rotation.y) * Math.min(1, 2.8 * dt);
-  } else if (STATE.mode === 'MEMORIES' && !STATE.userDragging) {
-    // 回忆画廊模式保持缓慢轻柔背景星海流转，照片始终面向镜头
-    STATE.rotation.y += 0.04 * dt;
-    STATE.rotation.x *= 1 - Math.min(1, 3.0 * dt);
-  } else if (!STATE.userDragging) {
-    STATE.rotation.y += (STATE.mode === 'TREE' ? 0.24 : 0.14) * dt;
-    STATE.rotation.x *= 1 - Math.min(1, 2.2 * dt);
+  gestures = new GestureController({
+    onStatus: () => {},
+    onToast: (msg, dur) => showToast(msg, dur),
+    onDiag: () => {},
+    onCameraBlocked: () => {
+      document.getElementById('imm-btn-cam')?.classList.remove('active');
+      syncPopovers();
+      document.getElementById('webview-fallback')?.classList.add('open');
+      STATE.modalOpen = true;
+    },
+    onAction: (action) => {
+      if (activeEffect === 'starlight') starlit3d.handleGestureAction(action);
+      else engine2d.handleGestureAction(action);
+    },
+  });
+
+  setInterval(() => {
+    if (STATE.hand.detected && STATE.interactionEnabled && activeEffect !== 'starlight') {
+      engine2d.setHandInput(STATE.hand.x, STATE.hand.y);
+    }
+  }, 66);
+
+  audioEngine.onStateChange = () => syncPopovers();
+  onLangChange(() => syncPopovers());
+  bindMinimalHudEvents();
+  syncPopovers();
+
+  if (RAW_CARD_PARAM) {
+    let payload = null;
+    if (RAW_CARD_PARAM === 'demo') {
+      const lang = getLang();
+      payload = {
+        to: t('demoCardTo', lang),
+        from: t('demoCardFrom', lang),
+        msg: t('demoCardMsg', lang),
+        postmark: t('demoPostmark', lang),
+        headerStyle: URL_PARAMS.get('h') || 'mc',
+        fx: URL_PARAMS.get('fx') || 'st',
+        bgm: URL_PARAMS.get('bgm') || 'sc',
+        lang,
+        theme: resolveThemeId(URL_PARAMS.get('theme') || 'classicRed'),
+      };
+    } else {
+      payload = await decodeCardPayload(RAW_CARD_PARAM);
+    }
+
+    if (payload) {
+      await launchRecipientFlow(payload, RAW_CARD_PARAM !== 'demo');
+    } else {
+      await syncPhotosEverywhere(getPresetPhotos(), false);
+      landing.show();
+      activateEffect('starlight', true);
+      showToast(t('toastInvalidLink'), 2800);
+    }
+  } else {
+    landing.show();
+    activateEffect('starlight', true);
   }
-  mainGroup.rotation.x = STATE.rotation.x;
-  mainGroup.rotation.y = STATE.rotation.y;
-
-  controls.update();
-  treeScene.update(dt, elapsed, STATE, camera);
-  photoWall.update(dt, STATE.mode, STATE.photoIndex, camera, elapsed);
-  ui.updateHeartProgress(STATE.hand.heartProgress);
-
-  // 回忆照片模式下，每 4.8 秒在远空轻轻绽放一朵伴随烟花，保持氛围浪漫
-  if (STATE.mode === 'MEMORIES' && elapsed >= nextMemoryFireworkAt) {
-    fireworks.spawnWillow(
-      window.innerWidth * (0.18 + Math.random() * 0.64),
-      window.innerHeight * (0.14 + Math.random() * 0.16),
-      32
-    );
-    nextMemoryFireworkAt = elapsed + 4.8 + Math.random() * 2.2;
-  }
-
-  fireworks.updateAndDraw();
-
-  composer.render();
 }
 
 init().catch((err) => {
-  console.error('[christmas-card] init error:', err);
-  const el = document.getElementById('welcome-sub');
-  if (el) el.textContent = `加载出错：${err.message || err}`;
+  console.error('[starlit-card] init error:', err);
 });

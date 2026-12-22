@@ -8,8 +8,10 @@
  * - 比心解锁隐藏录音播放器（黑胶/声波动画 + 播放/暂停 + 私语字幕）
  * - 模板定制工坊（改文案、换配色、传照片、传音频/现场录音、导出/导入 JSON 配置）
  */
-import { STATE, THEMES } from './config.js';
+import { STATE, THEMES, resolveThemeId } from './config.js';
 import { audioEngine } from './audio.js';
+import { getLang, onLangChange, t } from './i18n.js';
+import { MAX_PHOTOS } from '../src/services/photoStorage.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,6 +35,155 @@ export class CardUI {
     this.renderLetter();
     this.renderSecretModal();
     this.startBlessingLoop();
+    this.applyHudLanguage(getLang());
+    onLangChange((lang) => this.applyHudLanguage(lang));
+  }
+
+  applyHudLanguage(lang) {
+    const setTxt = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t(key, lang);
+    };
+    const setPh = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.placeholder = t(key, lang);
+    };
+
+    // 同步 4 语言选择器高亮
+    document.querySelectorAll('.lang-toggle-btn').forEach((b) => {
+      b.textContent = t('langToggle', lang);
+    });
+    document.querySelectorAll('.lang-chip').forEach((b) => {
+      b.classList.toggle('active', b.dataset.lang === lang);
+    });
+
+    setTxt('dock-tree', 'dockTree');
+    setTxt('dock-galaxy', 'dockGalaxy');
+    setTxt('dock-memories', 'dockMemories');
+    setTxt('dock-photos', 'dockPhotos');
+    setTxt('dock-letter', 'dockLetter');
+    setTxt('dock-wishes', 'dockWishes');
+    setTxt('dock-camera', 'dockCamera');
+    setTxt('dock-studio', 'dockStudio');
+    setTxt('heart-hint', 'heartHint');
+    setTxt('btn-view-card', 'viewCardBtn');
+    setTxt('btn-make-own', 'makeOwnBtn');
+
+    // 手势动作图例条
+    setTxt('gl-prompt', 'gestureBannerPrompt');
+    setTxt('gl-open-lbl', 'gestureOpenLabel');
+    setTxt('gl-open-act', 'gestureOpenAct');
+    setTxt('gl-fist-lbl', 'gestureFistLabel');
+    setTxt('gl-fist-act', 'gestureFistAct');
+    setTxt('gl-heart-lbl', 'gestureHeartLabel');
+    setTxt('gl-heart-act', 'gestureHeartAct');
+    setTxt('gl-swipe-lbl', 'gestureSwipeLabel');
+    setTxt('gl-swipe-act', 'gestureSwipeAct');
+
+    // 内置浏览器容错遮罩
+    setTxt('wv-title', 'wvTitle');
+    setTxt('wv-desc', 'wvDesc');
+    setTxt('wv-step1', 'wvStep1');
+    setTxt('wv-step2', 'wvStep2');
+    setTxt('wv-touch-btn', 'wvContinueTouch');
+    setTxt('wv-retry-btn', 'wvRetryCam');
+
+    // 照片管理抽屉、愿望墙、语音与工坊全量 4 语言本土化（确保英文/法/西模式下零中文残留！）
+    setTxt('photo-modal-title', 'photoModalTitle');
+    setTxt('wall-add-btn', 'photoAddBtn');
+    setTxt('wall-restore-btn', 'photoRestoreBtn');
+    setTxt('wall-clear-btn', 'photoClearBtn');
+    setTxt('wish-modal-title', 'wishModalTitle');
+    setPh('wish-input', 'wishPlaceholder');
+    setTxt('wish-submit-btn', 'wishSubmitBtn');
+    setTxt('secret-title', 'secretModalTitle');
+    setTxt('studio-modal-title', 'studioModalTitle');
+    setTxt('st-lbl-theme', 'studioThemeLabel');
+    setTxt('st-lbl-recipient', 'studioRecipientLabel');
+    setTxt('st-lbl-sender', 'studioSenderLabel');
+    setTxt('st-lbl-title', 'studioTitleLabel');
+    setTxt('st-lbl-subtitle', 'studioSubtitleLabel');
+    setTxt('st-lbl-blessings', 'studioBlessingsLabel');
+    setTxt('st-lbl-ltitle', 'studioLetterTitleLabel');
+    setTxt('st-lbl-lgreet', 'studioLetterGreetLabel');
+    setTxt('st-lbl-lbody', 'studioLetterBodyLabel');
+    setTxt('st-lbl-lsig', 'studioLetterSigLabel');
+    setTxt('st-lbl-secret', 'studioSecretLabel');
+    setTxt('st-apply-btn', 'studioApplyBtn');
+    setTxt('st-export-btn', 'studioExportBtn');
+    setTxt('st-import-btn', 'studioImportBtn');
+
+    // 愿望标签选项同步语言
+    const wishSel = document.getElementById('wish-tag');
+    const wishTags = t('wishTags', lang);
+    if (wishSel && Array.isArray(wishTags)) {
+      wishSel.innerHTML = wishTags.map((tg) => `<option value="${esc(tg)}">${esc(tg)}</option>`).join('');
+    }
+
+    // 同步当前状态与曲目徽章语言
+    if (!STATE.cameraActive) {
+      const statusKey =
+        STATE.mode === 'GALAXY' ? 'statusGalaxy' : STATE.mode === 'MEMORIES' ? 'statusMemories' : 'statusTree';
+      this.setStatus(t(statusKey, lang));
+    }
+    this.updateTrackBadge({ id: STATE.activeTrack || 'skyCity' });
+
+    // 未注入专属 ?card= 时，全部默认内容（副标题、祝福语、默认信件、默认愿望）全部同步为当前语言！
+    if (!this.hasCustomRecipient) {
+      this.config.subtitle = t('defaultSubtitle', lang);
+      this.config.blessings = [...(t('defaultBlessings', lang) || [])];
+      this.config.letter = {
+        ...this.config.letter,
+        title: t('defaultLetterTitle', lang),
+        greeting: t('defaultLetterGreeting', lang),
+        paragraphs: [...(t('defaultLetterBody', lang) || [])],
+        closing: '',
+        signature: t('demoCardFrom', lang),
+        date: t('defaultLetterDate', lang),
+      };
+      if (!this.userAddedWish) {
+        this.wishes = [...(t('defaultWishes', lang) || [])];
+      }
+      this.applyHeaderAndBlessings();
+      this.renderLetter();
+      this.renderWishes();
+    }
+    this.renderPhotoWall();
+  }
+
+  /** 将收件人专属单一数据源注入顶部、轮播祝福与信件弹窗（100% 同步无占位残留） */
+  applyRecipientPayload(cardData) {
+    if (!cardData) return;
+    const L = cardData.lang || getLang();
+    this.hasCustomRecipient = true;
+    this.config.recipient = cardData.to || t('demoCardTo', L);
+    this.config.sender = cardData.from || t('demoCardFrom', L);
+    this.config.theme = resolveThemeId(cardData.theme || this.config.theme);
+    this.config.subtitle =
+      L === 'zh'
+        ? `致${this.config.recipient} · 来自${this.config.sender}`
+        : `${t('envelopeFor', L)} ${this.config.recipient} · ${t('envelopeFromPrefix', L)} ${this.config.sender}`;
+    this.config.blessings = [...(t('defaultBlessings', L) || [])];
+    this.config.letter = {
+      ...this.config.letter,
+      title: t('defaultLetterTitle', L),
+      greeting: L === 'zh' ? `${this.config.recipient}：` : `${t('cardToPrefix', L)} ${this.config.recipient},`,
+      paragraphs: String(cardData.msg || '').split(/\r?\n/).filter((l) => l.trim()),
+      closing: '',
+      signature: this.config.sender,
+      date: cardData.postmark || t('defaultPostmark', L),
+    };
+    this.applyHeaderAndBlessings();
+    this.renderLetter();
+  }
+
+  showWebViewFallback() {
+    this.applyHudLanguage(getLang());
+    document.getElementById('webview-fallback')?.classList.add('open');
+  }
+
+  hideWebViewFallback() {
+    document.getElementById('webview-fallback')?.classList.remove('open');
   }
 
   cacheEls() {
@@ -87,7 +238,9 @@ export class CardUI {
 
   updateTrackBadge(meta) {
     if (!this.elMusicBadge || !meta) return;
-    this.elMusicBadge.textContent = `♫ ${meta.sceneLabel}`;
+    const id = meta.id || 'skyCity';
+    const key = id === 'canon' ? 'trackCanon' : id === 'eternalMoment' ? 'trackEternal' : 'trackSkyCity';
+    this.elMusicBadge.textContent = `♫ ${t(key)}`;
   }
 
   setDiag(text) {
@@ -104,7 +257,7 @@ export class CardUI {
     if (this.elTitle) this.elTitle.textContent = this.config.title || 'Merry Christmas';
     if (this.elSubtitle) this.elSubtitle.textContent = this.config.subtitle || '';
     this.showBlessing(0);
-    document.body.dataset.theme = this.config.theme || 'roseGold';
+    document.body.dataset.theme = resolveThemeId(this.config.theme || 'classicRed');
   }
 
   showBlessing(idx) {
@@ -162,14 +315,24 @@ export class CardUI {
     const grid = document.getElementById('photo-wall-grid');
     if (!grid) return;
     const items = this.handlers.getPhotos();
+    const countBadge = document.getElementById('wall-photo-count');
+    if (countBadge) countBadge.textContent = `${items.length} / ${MAX_PHOTOS}`;
+
     if (!items.length) {
       grid.innerHTML =
         '<div class="empty-tip">' +
-        '<p style="margin:0 0 14px">还没有上传照片，点击下方按钮即可直接从手机或电脑相册多选上传（刷新也会自动保存）。</p>' +
-        '<button type="button" id="empty-upload-btn" class="btn-primary" style="padding:10px 22px;font-size:13.5px;border-radius:999px">📷 选择相册照片</button>' +
-        '</div>';
+        `<p style="margin:0 0 14px">${esc(t('emptyPhotosTip'))}</p>` +
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
+        `<button type="button" id="empty-upload-btn" class="btn-primary" style="padding:10px 20px;font-size:13px;border-radius:999px">${esc(t('emptyPhotosBtn'))}</button>` +
+        `<button type="button" id="empty-restore-btn" class="btn-ghost" style="padding:10px 18px;font-size:13px;border-radius:999px">${esc(t('photoRestoreBtn'))}</button>` +
+        '</div></div>';
       grid.querySelector('#empty-upload-btn')?.addEventListener('click', () => {
         document.getElementById('wall-photo-input')?.click();
+      });
+      grid.querySelector('#empty-restore-btn')?.addEventListener('click', async () => {
+        await this.handlers.restorePresets?.();
+        this.renderPhotoWall();
+        this.showToast(t('photoRestoredToast'), 2000);
       });
       return;
     }
@@ -177,8 +340,8 @@ export class CardUI {
       .map(
         (it, i) => `
       <div class="pw-item" data-idx="${i}">
-        <button type="button" class="pw-del" data-del="${i}" aria-label="删除这张照片">×</button>
-        <img src="${it.url}" alt="${esc(it.meta.title)}" loading="lazy" />
+        <button type="button" class="pw-del" data-del="${i}" aria-label="Remove">×</button>
+        <img src="${esc(it.url)}" alt="${esc(it.meta?.title || `Photo ${i + 1}`)}" loading="lazy" />
       </div>`
       )
       .join('');
@@ -187,7 +350,7 @@ export class CardUI {
         e.stopPropagation();
         await this.handlers.removePhoto?.(Number(delBtn.dataset.del));
         this.renderPhotoWall();
-        this.showToast('已删除该照片', 1500);
+        this.showToast(t('photoRemovedToast'), 1500);
       });
     });
     grid.querySelectorAll('.pw-item').forEach((card) => {
@@ -197,6 +360,21 @@ export class CardUI {
         this.handlers.focusPhoto(idx);
       });
     });
+  }
+
+  setDrawerUploadProgress(done, total) {
+    const wrap = document.getElementById('wall-upload-progress');
+    const fill = document.getElementById('wall-upload-fill');
+    const txt = document.getElementById('wall-upload-text');
+    if (!wrap) return;
+    if (!total) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    if (fill) fill.style.width = `${Math.min(100, Math.round((done / total) * 100))}%`;
+    const fn = t('photoUploading');
+    if (txt) txt.textContent = typeof fn === 'function' ? fn(done, total) : `${done} / ${total}`;
   }
 
   renderLetter() {
@@ -331,7 +509,7 @@ export class CardUI {
     this.applyHeaderAndBlessings();
     this.renderLetter();
     this.renderSecretModal();
-    this.showToast('已应用定制内容');
+    this.showToast(t('studioApplyToast'));
   }
 
   exportConfigJson() {
@@ -346,7 +524,7 @@ export class CardUI {
   }
 
   bindEvents() {
-    // 欢迎入场
+    // 欢迎入场（兼容旧 DOM 如存在）
     document.getElementById('enter-btn')?.addEventListener('click', () => {
       document.getElementById('welcome-overlay')?.classList.add('hidden');
       this.handlers.onEnter(true);
@@ -354,6 +532,29 @@ export class CardUI {
     document.getElementById('enter-touch-btn')?.addEventListener('click', () => {
       document.getElementById('welcome-overlay')?.classList.add('hidden');
       this.handlers.onEnter(false);
+    });
+
+    // 右上角「查看贺卡」与「制作我的贺卡」
+    document.getElementById('btn-view-card')?.addEventListener('click', () => {
+      this.handlers.onViewCard?.();
+    });
+    document.getElementById('btn-make-own')?.addEventListener('click', () => {
+      this.handlers.onReturnLanding?.();
+    });
+
+    // 内置浏览器容错遮罩按钮
+    document.getElementById('wv-touch-btn')?.addEventListener('click', () => {
+      this.hideWebViewFallback();
+      this.showToast(t('toastTouchMode'), 2600);
+    });
+    document.getElementById('wv-retry-btn')?.addEventListener('click', () => {
+      this.hideWebViewFallback();
+      this.handlers.retryCamera?.();
+    });
+
+    // 手势动作图例条关闭按钮
+    document.getElementById('gl-dismiss')?.addEventListener('click', () => {
+      document.getElementById('gesture-legend')?.classList.add('dismissed');
     });
 
     // 关闭弹窗
@@ -388,8 +589,8 @@ export class CardUI {
     const toggleMusic = () => {
       const on = audioEngine.toggleBgm();
       bgmBtn?.classList.toggle('active', on);
-      if (bgmBtn) bgmBtn.title = on ? '暂停音乐' : '播放音乐';
-      this.showToast(on ? '轻音乐已开启' : '轻音乐已暂停', 1600);
+      if (bgmBtn) bgmBtn.title = on ? t('toastBgmOn') : t('toastBgmOff');
+      this.showToast(on ? t('toastBgmOn') : t('toastBgmOff'), 1600);
     };
     bgmBtn?.addEventListener('click', toggleMusic);
     this.elMusicBadge?.addEventListener('click', toggleMusic);
@@ -416,72 +617,42 @@ export class CardUI {
       this.handlers.stepPhoto(1);
     });
 
-    // 照片墙上传、一键云端同步给对方看 & 清空
-    const GH_TOKEN_KEY = 'starlit-gh-sync-token';
+    // 照片抽屉：添加（最多 12 张带进度）、恢复示例图、清空
     const photoAddInput = document.getElementById('wall-photo-input');
-    const syncPanel = document.getElementById('sync-panel');
-    const tokenInput = document.getElementById('gh-token-input');
-    const syncBtn = document.getElementById('wall-sync-btn');
-    const syncConfirmBtn = document.getElementById('gh-sync-confirm');
-
-    const doCloudSync = async (token) => {
-      if (!syncConfirmBtn || !syncBtn) return;
-      syncBtn.disabled = true;
-      syncConfirmBtn.disabled = true;
-      syncBtn.textContent = '☁️ 同步中…';
-      syncConfirmBtn.textContent = '正在保存…';
-      try {
-        const count = await this.handlers.syncPhotos(token);
-        localStorage.setItem(GH_TOKEN_KEY, token);
-        if (syncPanel) syncPanel.hidden = true;
-        this.showToast(`✅ 已保存 ${count} 张照片！约 30 秒后对方打开链接就能看到`, 4200);
-      } catch (err) {
-        if (syncPanel) syncPanel.hidden = false;
-        this.showToast(`同步失败：${err.message || err}`, 4200);
-      } finally {
-        syncBtn.disabled = false;
-        syncConfirmBtn.disabled = false;
-        syncBtn.textContent = '☁️ 保存给对方看';
-        syncConfirmBtn.textContent = '立即保存同步';
-      }
-    };
-
     document.getElementById('wall-add-btn')?.addEventListener('click', () => photoAddInput?.click());
-    syncBtn?.addEventListener('click', () => {
-      const savedToken = localStorage.getItem(GH_TOKEN_KEY) || '';
-      if (savedToken) {
-        doCloudSync(savedToken);
-      } else if (syncPanel) {
-        syncPanel.hidden = !syncPanel.hidden;
-        if (!syncPanel.hidden && tokenInput) tokenInput.focus();
-      }
+    document.getElementById('wall-restore-btn')?.addEventListener('click', async () => {
+      await this.handlers.restorePresets?.();
+      this.renderPhotoWall();
+      this.showToast(t('photoRestoredToast'), 2000);
     });
-    syncConfirmBtn?.addEventListener('click', () => {
-      const tk = tokenInput?.value.trim() || localStorage.getItem(GH_TOKEN_KEY) || '';
-      if (!tk) {
-        this.showToast('请先粘贴 GitHub Token');
-        return;
-      }
-      doCloudSync(tk);
-    });
-    document.getElementById('gh-token-clear')?.addEventListener('click', () => {
-      localStorage.removeItem(GH_TOKEN_KEY);
-      if (tokenInput) tokenInput.value = '';
-      this.showToast('已清除本机保存的 Token', 1800);
-    });
-
     document.getElementById('wall-clear-btn')?.addEventListener('click', async () => {
       if (!this.handlers.getPhotos().length) return;
       await this.handlers.clearPhotos?.();
       this.renderPhotoWall();
-      this.showToast('已清空全部照片（点「保存给对方看」可同步清空云端）', 2400);
+      this.showToast(t('photoClearedToast'), 2000);
     });
     photoAddInput?.addEventListener('change', async (e) => {
-      const n = await this.handlers.uploadPhotos(e.target.files);
+      const files = e.target.files;
       e.target.value = '';
-      if (n) {
+      if (!files?.length) return;
+      const current = this.handlers.getPhotos().length;
+      if (current >= MAX_PHOTOS) {
+        const fn = t('photoLimitToast');
+        this.showToast(typeof fn === 'function' ? fn(MAX_PHOTOS) : `Max ${MAX_PHOTOS}`, 2800);
+        return;
+      }
+      const res = await this.handlers.uploadPhotos(files, (done, total) => {
+        this.setDrawerUploadProgress(done, total);
+      });
+      this.setDrawerUploadProgress(0, 0);
+      if (res?.addedCount) {
         this.renderPhotoWall();
-        this.showToast(`已上传 ${n} 张照片，点「☁️ 保存给对方看」即可同步给对方！`, 3400);
+        const fn = t('photoAddedToast');
+        this.showToast(typeof fn === 'function' ? fn(res.addedCount) : `+${res.addedCount}`, 2600);
+      }
+      if (res?.overflow > 0) {
+        const fn = t('photoLimitToast');
+        setTimeout(() => this.showToast(typeof fn === 'function' ? fn(MAX_PHOTOS) : `Max ${MAX_PHOTOS}`, 2800), 900);
       }
     });
 
@@ -492,12 +663,13 @@ export class CardUI {
       const tag = document.getElementById('wish-tag').value;
       const text = input.value.trim();
       if (!text) return;
-      this.wishes.unshift({ text, tag, from: this.config.recipient || '此刻' });
+      this.userAddedWish = true;
+      this.wishes.unshift({ text, tag, from: this.config.recipient || t('demoCardFrom') });
       this.saveWishes();
       this.renderWishes();
       input.value = '';
       this.handlers.launchWish();
-      this.showToast('愿望已化作流星飞上圣诞树');
+      this.showToast(t('wishSentToast'));
     });
 
     // 隐藏语音播放控制
@@ -517,14 +689,14 @@ export class CardUI {
     audioEngine.onVoiceEnd = () => {
       if (playBtn) {
         playBtn.classList.remove('playing');
-        playBtn.textContent = '▶ 重新播放';
+        playBtn.textContent = t('secretReplayBtn');
       }
     };
 
     playBtn?.addEventListener('click', () => {
       const playing = audioEngine.toggleVoice();
       playBtn.classList.toggle('playing', playing);
-      playBtn.textContent = playing ? '⏸ 暂停播放' : '▶ 继续播放';
+      playBtn.textContent = playing ? t('secretPauseBtn') : t('secretResumeBtn');
     });
 
     // 定制工坊：主题切换
@@ -624,6 +796,6 @@ export class CardUI {
   toggleUIHidden(force) {
     STATE.uiHidden = typeof force === 'boolean' ? force : !STATE.uiHidden;
     document.body.classList.toggle('ui-hidden', STATE.uiHidden);
-    if (STATE.uiHidden) this.showToast('沉浸模式 · 按 H 或点击空白处恢复', 1800);
+    if (STATE.uiHidden) this.showToast(t('toastUiHidden'), 1800);
   }
 }

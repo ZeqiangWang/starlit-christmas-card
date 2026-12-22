@@ -15,8 +15,8 @@ export const CARD_CONFIG = {
   recipient: '亲爱的你',
   sender: '一直惦记你的人',
   date: '2026 年圣诞',
-  // 默认配色主题：'roseGold'（鎏金玫瑰） | 'starlit'（星夜翠绿） | 'midnight'（午夜香槟）
-  theme: 'roseGold',
+  // 默认配色主题：'classicRed'（经典红金壁炉） | 'emeraldGold'（静谧松林雪夜） | 'midnightSilver'（午夜极光星河） | 'roseGoldSnow'（浪漫初雪玫瑰）
+  theme: 'classicRed',
 
   // 顶部祝福标题
   title: 'Merry Christmas',

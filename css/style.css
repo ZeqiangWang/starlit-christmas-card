@@ -1,29 +1,125 @@
-:root {
-  --bg: #08050d;
-  --accent: #ff9ab5;
+:root,
+body[data-theme='classicRed'] {
+  --bg: #0d0408;
+  --accent: #ff8da1;
   --gold: #ffd98a;
   --cream: #fff6e6;
-  --muted: rgba(245, 228, 210, 0.72);
-  --glass: rgba(22, 12, 24, 0.62);
-  --glass-strong: rgba(18, 10, 20, 0.88);
-  --border: rgba(255, 216, 152, 0.26);
-  --border-soft: rgba(255, 216, 152, 0.14);
+  --muted: rgba(245, 228, 210, 0.78);
+  --glass: rgba(26, 9, 16, 0.70);
+  --glass-strong: rgba(22, 8, 14, 0.92);
+  --border: rgba(255, 216, 152, 0.32);
+  --border-soft: rgba(255, 216, 152, 0.16);
+  --stage-bg: radial-gradient(circle at 50% 42%, rgba(56, 16, 26, 0.80), rgba(10, 3, 6, 0.94));
+  --env-main: linear-gradient(150deg, #7c1629 0%, #5a0d1d 52%, #3e0713 100%);
+  --env-flap: linear-gradient(178deg, #8f1b31 0%, #631021 72%, #4a0917 100%);
+  --env-pocket-l: linear-gradient(125deg, #6e1224, #4c0916);
+  --env-pocket-r: linear-gradient(235deg, #771528, #4d0a17);
+  --env-pocket-b: linear-gradient(180deg, #641020, #3f0712);
+  --env-foil: #e8c27a;
+  --env-glow: rgba(255, 198, 118, 0.58);
+  --wax-hi: #ffe39c;
+  --wax-mid: #c88c34;
+  --wax-deep: #8d5717;
+  --wax-edge: #5d350a;
+  --wax-emblem-hi: #fff3c6;
+  --wax-emblem-mid: #e0ad52;
+  --wax-emblem-lo: #7a4b12;
+  --wax-halo: rgba(255, 214, 132, 0.62);
+  --card-accent: #8c1a30;
+  --card-btn-grad: linear-gradient(120deg, #981c32, #d4893a, #981c32);
 }
 
+body[data-theme='emeraldGold'],
 body[data-theme='starlit'] {
-  --bg: #02050d;
+  --bg: #02080a;
   --accent: #8ef5d4;
   --gold: #ffe39a;
-  --glass: rgba(8, 20, 32, 0.62);
-  --glass-strong: rgba(6, 16, 28, 0.90);
+  --cream: #f4fff9;
+  --muted: rgba(218, 240, 232, 0.78);
+  --glass: rgba(7, 22, 24, 0.70);
+  --glass-strong: rgba(6, 18, 22, 0.92);
+  --border: rgba(236, 212, 148, 0.32);
+  --border-soft: rgba(236, 212, 148, 0.16);
+  --stage-bg: radial-gradient(circle at 50% 42%, rgba(12, 46, 38, 0.82), rgba(2, 9, 10, 0.94));
+  --env-main: linear-gradient(150deg, #134a37 0%, #0b3326 54%, #061f17 100%);
+  --env-flap: linear-gradient(178deg, #185b44 0%, #0e3b2c 72%, #08271d 100%);
+  --env-pocket-l: linear-gradient(125deg, #104130, #08261c);
+  --env-pocket-r: linear-gradient(235deg, #134836, #09291e);
+  --env-pocket-b: linear-gradient(180deg, #0d3829, #061d15);
+  --env-foil: #e6cb88;
+  --env-glow: rgba(255, 226, 152, 0.52);
+  --wax-hi: #fff0be;
+  --wax-mid: #d4a654;
+  --wax-deep: #966b22;
+  --wax-edge: #5d3f0d;
+  --wax-emblem-hi: #fff9de;
+  --wax-emblem-mid: #e6c16c;
+  --wax-emblem-lo: #7a5617;
+  --wax-halo: rgba(246, 218, 142, 0.6);
+  --card-accent: #13513c;
+  --card-btn-grad: linear-gradient(120deg, #155942, #c99842, #155942);
 }
 
+body[data-theme='midnightSilver'],
 body[data-theme='midnight'] {
-  --bg: #050a14;
-  --accent: #ffd966;
-  --gold: #ffe6a3;
-  --glass: rgba(10, 18, 34, 0.64);
-  --glass-strong: rgba(8, 14, 28, 0.90);
+  --bg: #040814;
+  --accent: #a8d4ff;
+  --gold: #e6f0ff;
+  --cream: #f4f8ff;
+  --muted: rgba(214, 228, 250, 0.78);
+  --glass: rgba(10, 18, 36, 0.70);
+  --glass-strong: rgba(8, 14, 30, 0.92);
+  --border: rgba(196, 220, 255, 0.32);
+  --border-soft: rgba(196, 220, 255, 0.16);
+  --stage-bg: radial-gradient(circle at 50% 42%, rgba(16, 32, 68, 0.82), rgba(3, 7, 18, 0.95));
+  --env-main: linear-gradient(150deg, #182e5c 0%, #0f1f42 54%, #081229 100%);
+  --env-flap: linear-gradient(178deg, #213c75 0%, #12254d 72%, #0a1632 100%);
+  --env-pocket-l: linear-gradient(125deg, #152852, #0b1633);
+  --env-pocket-r: linear-gradient(235deg, #182e5c, #0c1836);
+  --env-pocket-b: linear-gradient(180deg, #112246, #081126);
+  --env-foil: #cfe2ff;
+  --env-glow: rgba(164, 216, 255, 0.56);
+  --wax-hi: #f5f9ff;
+  --wax-mid: #a8c4e6;
+  --wax-deep: #627fa8;
+  --wax-edge: #354b70;
+  --wax-emblem-hi: #ffffff;
+  --wax-emblem-mid: #d6e8ff;
+  --wax-emblem-lo: #506c94;
+  --wax-halo: rgba(176, 218, 255, 0.62);
+  --card-accent: #1d3566;
+  --card-btn-grad: linear-gradient(120deg, #1c3870, #5d90d6, #1c3870);
+}
+
+body[data-theme='roseGoldSnow'],
+body[data-theme='roseGold'] {
+  --bg: #160910;
+  --accent: #ffb9cc;
+  --gold: #ffe3c4;
+  --cream: #fff6f4;
+  --muted: rgba(248, 224, 232, 0.8);
+  --glass: rgba(34, 15, 24, 0.70);
+  --glass-strong: rgba(28, 12, 20, 0.92);
+  --border: rgba(255, 208, 198, 0.34);
+  --border-soft: rgba(255, 208, 198, 0.17);
+  --stage-bg: radial-gradient(circle at 50% 42%, rgba(68, 28, 46, 0.80), rgba(14, 5, 10, 0.94));
+  --env-main: linear-gradient(150deg, #d89aa8 0%, #b97485 52%, #925264 100%);
+  --env-flap: linear-gradient(178deg, #e2a9b6 0%, #c17e8f 72%, #9c5b6d 100%);
+  --env-pocket-l: linear-gradient(125deg, #c78494, #9c5c6d);
+  --env-pocket-r: linear-gradient(235deg, #cf8d9d, #a16172);
+  --env-pocket-b: linear-gradient(180deg, #bc7788, #8c4d5e);
+  --env-foil: #ffe5cc;
+  --env-glow: rgba(255, 214, 218, 0.62);
+  --wax-hi: #fff2ea;
+  --wax-mid: #e2a898;
+  --wax-deep: #b37067;
+  --wax-edge: #7b423d;
+  --wax-emblem-hi: #fff8f2;
+  --wax-emblem-mid: #f5cfb6;
+  --wax-emblem-lo: #8c5049;
+  --wax-halo: rgba(255, 206, 216, 0.66);
+  --card-accent: #9c4a60;
+  --card-btn-grad: linear-gradient(120deg, #a84e66, #d99b7e, #a84e66);
 }
 
 * {
@@ -1049,4 +1145,1891 @@ body.show-diag #diag {
   .letter-paper {
     padding: 20px 16px;
   }
+}
+
+
+/* ============================================================================
+   商业化双视图样式：首页定制售卖页 + 三幕剧 3D 火漆信封/复古卡片 + 内置浏览器容错
+   ============================================================================ */
+
+/* 未进入第三幕手势互动前，隐藏 3D HUD 保持画面纯粹 */
+body:not(.magic-active) #ui-layer,
+body:not(.magic-active) #top-controls,
+body:not(.magic-active) #webcam-wrapper {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.pill-mini-btn {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--gold);
+  font-size: 12.5px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.2s, border-color 0.2s, background 0.2s;
+  white-space: nowrap;
+}
+.pill-mini-btn:hover {
+  border-color: var(--gold);
+  background: rgba(255, 217, 138, 0.18);
+  transform: translateY(-1px);
+}
+.pill-mini-btn.subtle {
+  color: var(--cream);
+  border-color: var(--border-soft);
+}
+
+/* ── 视图 1：商业售卖与定制首页 ───────────────────────────── */
+.landing-view {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: max(16px, env(safe-area-inset-top)) 18px max(34px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 22% 30%, rgba(28, 10, 20, 0.48), rgba(7, 3, 10, 0.78));
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+  user-select: text;
+}
+.landing-view.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.ld-topbar {
+  max-width: 1120px;
+  margin: 0 auto 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ld-logo {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(255, 212, 140, 0.4);
+}
+.ld-lang-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--cream);
+  font-size: 12.5px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+.ld-lang-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.ld-container {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 28px;
+  align-items: center;
+  min-height: calc(100dvh - 110px);
+}
+
+.ld-hero {
+  padding: 12px 6px;
+}
+.ld-heading {
+  margin: 0 0 14px;
+  font-family: 'Playfair Display', 'Songti SC', 'STSong', Georgia, serif;
+  font-size: clamp(28px, 4.2vw, 46px);
+  font-weight: 600;
+  line-height: 1.24;
+  background: linear-gradient(180deg, #fffdf8 0%, var(--gold) 58%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 20px rgba(0, 0, 0, 0.55));
+}
+.ld-desc {
+  margin: 0 0 24px;
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: rgba(255, 242, 228, 0.86);
+  max-width: 490px;
+}
+.ld-demo-box {
+  margin-bottom: 22px;
+}
+.ld-demo-btn {
+  padding: 13px 26px;
+  border-radius: 999px;
+  font-size: 15px;
+}
+.ld-demo-note {
+  margin: 9px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ld-feature-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ld-feature-pills span {
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--border-soft);
+  color: var(--cream);
+}
+
+/* 定制表单卡片 */
+.ld-form-card {
+  padding: 26px 24px 24px;
+  border-radius: 22px;
+  background: var(--glass-strong);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.ld-form-head h2 {
+  margin: 0 0 5px;
+  font-size: 20px;
+  color: var(--gold);
+  font-weight: 600;
+}
+.ld-form-head p {
+  margin: 0 0 18px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.ld-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.ld-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+.ld-field label {
+  display: block;
+  font-size: 12px;
+  color: var(--gold);
+  margin-bottom: 5px;
+  letter-spacing: 0.4px;
+}
+.ld-field input,
+.ld-field textarea,
+.ld-field select {
+  width: 100%;
+  border: 1px solid var(--border-soft);
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cream);
+  font-family: inherit;
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.ld-field input:focus,
+.ld-field textarea:focus,
+.ld-field select:focus {
+  border-color: var(--gold);
+}
+.ld-field select option {
+  background: #1a0c16;
+  color: var(--cream);
+}
+
+.ld-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ld-theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+.ld-theme-btn:hover {
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.07);
+}
+.ld-theme-btn.active {
+  border-color: var(--gold);
+  background: rgba(255, 217, 138, 0.15);
+  box-shadow: 0 0 18px rgba(255, 217, 138, 0.14);
+}
+.th-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.th-meta strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ld-theme-btn.active .th-meta strong {
+  color: var(--gold);
+}
+.th-meta small {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.4);
+}
+.sw-red { background: linear-gradient(135deg, #8b182c 0%, #c98c35 100%); }
+.sw-green { background: linear-gradient(135deg, #13523d 0%, #e4c474 100%); }
+.sw-blue { background: linear-gradient(135deg, #1b3670 0%, #b8d8ff 100%); }
+.sw-rose { background: linear-gradient(135deg, #d796a5 0%, #f7d2b4 100%); }
+
+/* 一键场景祝福模板条 */
+.ld-tpl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ld-tpl-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--cream);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.ld-tpl-btn:hover,
+.ld-tpl-btn.active {
+  border-color: var(--gold);
+  background: rgba(255, 217, 138, 0.16);
+  color: var(--gold);
+}
+
+.unlocked-pill {
+  font-size: 12px;
+  color: #a6f5cf;
+  text-align: center;
+}
+.ld-submit-btn {
+  width: 100%;
+  margin-top: 2px;
+}
+
+/* 生成的专属链接结果区 */
+.generated-box {
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 217, 138, 0.08);
+  border: 1px solid var(--border);
+}
+.res-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+.res-url-input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--cream);
+  font-size: 12px;
+  font-family: Consolas, monospace;
+  margin-bottom: 10px;
+}
+.res-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.res-actions button {
+  padding: 9px 10px;
+  font-size: 12.5px;
+  border-radius: 10px;
+}
+
+/* 付费解锁弹窗 */
+.unlock-panel {
+  max-width: 440px;
+}
+.pay-desc {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.pay-price-card {
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 217, 138, 0.07);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.pay-price-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+}
+.pay-price {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.pay-orig {
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.pay-note {
+  margin: 6px 0 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pay-buy-btn {
+  display: inline-block;
+  width: 100%;
+  text-decoration: none;
+  text-align: center;
+}
+.pay-divider {
+  height: 1px;
+  background: var(--border-soft);
+  margin: 18px 0 14px;
+}
+.pay-code-box label {
+  display: block;
+  font-size: 12.5px;
+  color: var(--cream);
+  margin-bottom: 8px;
+}
+.pay-code-row {
+  display: flex;
+  gap: 8px;
+}
+.pay-code-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cream);
+  font-size: 13.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.pay-code-row button {
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pay-error {
+  margin-top: 8px;
+  min-height: 18px;
+  font-size: 12px;
+  color: #ff8aa4;
+}
+
+/* ── 视图 2：高质感手工火漆信封 + 4 套动态场景 + 烫金艺术贺卡 ──── */
+.recipient-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  background: var(--stage-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+.recipient-stage.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.env-atmosphere-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.env-mute-btn {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 12;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  color: var(--gold);
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.2s, opacity 0.2s;
+}
+.env-mute-btn.muted {
+  opacity: 0.55;
+}
+.env-mute-btn:hover {
+  transform: scale(1.06);
+}
+
+/* 第一幕：立体棉纸手工火漆信封 */
+.act-envelope-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: opacity 0.55s ease, transform 0.6s ease;
+}
+.recipient-stage[data-act='card'] .act-envelope-wrap {
+  opacity: 0;
+  transform: scale(0.88) translateY(28px);
+  pointer-events: none;
+  position: absolute;
+}
+
+.env-header-meta {
+  text-align: center;
+  margin-bottom: 24px;
+}
+.env-for-label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 3.4px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.env-to-name {
+  font-family: 'Playfair Display', 'Songti SC', 'STSong', Georgia, serif;
+  font-size: clamp(23px, 5.4vw, 32px);
+  color: var(--gold);
+  letter-spacing: 1.6px;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.55), 0 0 24px var(--wax-halo);
+}
+
+.wax-envelope {
+  position: relative;
+  width: min(360px, 87vw);
+  height: calc(min(360px, 87vw) * 0.65);
+  perspective: 1200px;
+  cursor: pointer;
+  filter: drop-shadow(0 30px 55px rgba(0, 0, 0, 0.72)) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+}
+
+/* 棉纸/亚麻纸微妙质感层（纯轻量 SVG 噪声 + 交织亚麻纹，手机 60fps 零负担） */
+.env-back,
+.env-pocket-left,
+.env-pocket-right,
+.env-pocket-bottom,
+.env-flap-front {
+  background-blend-mode: normal, overlay, soft-light;
+}
+
+.env-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.024) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.03) 0 1px, transparent 1px 4px),
+    var(--env-main);
+  border: 1px solid rgba(255, 232, 186, 0.34);
+  overflow: hidden;
+  box-shadow: inset 0 0 32px rgba(0, 0, 0, 0.35);
+}
+
+/* 信封边缘烫金压纹细边框 */
+.env-foil-frame {
+  position: absolute;
+  inset: 7px;
+  border-radius: 7px;
+  border: 1px solid var(--env-foil);
+  opacity: 0.42;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2.5px rgba(0, 0, 0, 0.14);
+}
+
+/* ── 四套主题精美信封内衬图案（Envelope Liner：信封内腔 & 翻盖背面）── */
+.env-cavity-liner {
+  position: absolute;
+  inset: 0;
+  opacity: 0.96;
+  pointer-events: none;
+}
+
+/* 1. Classic Fireside：酒红底 + 烫金松枝与星芒暗纹内衬 */
+.recipient-stage[data-theme='classicRed'] .env-cavity-liner,
+.recipient-stage[data-theme='classicRed'] .env-flap-liner {
+  background-color: #460a16;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23e8c074' stroke-width='0.9' opacity='0.52'%3E%3Cpath d='M32 6 L32 58 M32 16 L22 10 M32 16 L42 10 M32 26 L19 19 M32 26 L45 19 M32 36 L20 30 M32 36 L44 30 M32 46 L23 41 M32 46 L41 41'/%3E%3Ccircle cx='12' cy='50' r='1.5' fill='%23f5d48c' stroke='none'/%3E%3Ccircle cx='52' cy='14' r='1.5' fill='%23f5d48c' stroke='none'/%3E%3Cpath d='M12 10 L13 13 L16 14 L13 15 L12 18 L11 15 L8 14 L11 13 Z' fill='%23f5d48c' stroke='none'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 35%, rgba(255, 206, 128, 0.16), transparent 70%);
+  background-size: 54px 54px, 100% 100%;
+}
+
+/* 2. Nordic Pine：深祖母绿底 + 暗金冬青叶与雪点内衬 */
+.recipient-stage[data-theme='emeraldGold'] .env-cavity-liner,
+.recipient-stage[data-theme='emeraldGold'] .env-flap-liner {
+  background-color: #08271c;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23dfc27b' stroke-width='0.95' opacity='0.5'%3E%3Cpath d='M32 32 C24 22 14 22 10 30 C16 32 18 36 14 42 C22 42 28 38 32 32 Z'/%3E%3Cpath d='M32 32 C40 22 50 22 54 30 C48 32 46 36 50 42 C42 42 36 38 32 32 Z'/%3E%3Ccircle cx='32' cy='28' r='2' fill='%23e8ca82' stroke='none'/%3E%3Ccircle cx='29' cy='32' r='1.7' fill='%23e8ca82' stroke='none'/%3E%3Ccircle cx='35' cy='32' r='1.7' fill='%23e8ca82' stroke='none'/%3E%3Ccircle cx='32' cy='10' r='1.2' fill='%23f7e2a8' stroke='none'/%3E%3Ccircle cx='32' cy='54' r='1.2' fill='%23f7e2a8' stroke='none'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 35%, rgba(240, 214, 146, 0.15), transparent 72%);
+  background-size: 56px 56px, 100% 100%;
+}
+
+/* 3. Midnight Aurora：午夜深蓝底 + 烫银星图与星座连线内衬 */
+.recipient-stage[data-theme='midnightSilver'] .env-cavity-liner,
+.recipient-stage[data-theme='midnightSilver'] .env-flap-liner {
+  background-color: #091633;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23cfe4ff' stroke-width='0.75' opacity='0.52'%3E%3Cpolyline points='10,18 28,12 46,28 62,16' stroke-dasharray='2 2'/%3E%3Cpolyline points='16,56 38,44 58,58' stroke-dasharray='2 2'/%3E%3Cpath d='M28 8 L29.2 11.2 L32.4 12.4 L29.2 13.6 L28 16.8 L26.8 13.6 L23.6 12.4 L26.8 11.2 Z' fill='%23e8f3ff' stroke='none'/%3E%3Cpath d='M46 24 L47 27 L50 28 L47 29 L46 32 L45 29 L42 28 L45 27 Z' fill='%23e8f3ff' stroke='none'/%3E%3Ccircle cx='10' cy='18' r='1.5' fill='%23dceeff' stroke='none'/%3E%3Ccircle cx='62' cy='16' r='1.5' fill='%23dceeff' stroke='none'/%3E%3Ccircle cx='38' cy='44' r='1.8' fill='%23ffffff' stroke='none'/%3E%3Ccircle cx='16' cy='56' r='1.3' fill='%23dceeff' stroke='none'/%3E%3Ccircle cx='58' cy='58' r='1.3' fill='%23dceeff' stroke='none'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 35%, rgba(142, 204, 255, 0.18), transparent 72%);
+  background-size: 62px 62px, 100% 100%;
+}
+
+/* 4. Rose Gold Snow：丝绒玫瑰底 + 细腻玫瑰金菱格与微星内衬 */
+.recipient-stage[data-theme='roseGoldSnow'] .env-cavity-liner,
+.recipient-stage[data-theme='roseGoldSnow'] .env-flap-liner {
+  background-color: #7d4052;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23ffe3c9' stroke-width='0.8' opacity='0.52'%3E%3Cpath d='M28 0 L56 28 L28 56 L0 28 Z'/%3E%3Cpath d='M28 10 L46 28 L28 46 L10 28 Z' opacity='0.55'/%3E%3Cpath d='M28 22 L29.2 26.8 L34 28 L29.2 29.2 L28 34 L26.8 29.2 L22 28 L26.8 26.8 Z' fill='%23fff1e4' stroke='none'/%3E%3Ccircle cx='28' cy='4' r='1.2' fill='%23ffe7d4' stroke='none'/%3E%3Ccircle cx='52' cy='28' r='1.2' fill='%23ffe7d4' stroke='none'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 35%, rgba(255, 224, 214, 0.2), transparent 72%);
+  background-size: 48px 48px, 100% 100%;
+}
+
+/* 信封开启瞬间从内部散发的温暖柔光光晕 */
+.env-open-glow {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: -12%;
+  height: 68%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--env-glow) 0%, rgba(255, 224, 168, 0.16) 48%, transparent 74%);
+  filter: blur(14px);
+  z-index: 2;
+  opacity: 0;
+  transform: scale(0.7);
+  pointer-events: none;
+  transition: opacity 0.65s ease, transform 0.75s ease;
+}
+.wax-envelope.opening .env-open-glow,
+.wax-envelope.opened .env-open-glow {
+  opacity: 1;
+  transform: scale(1.18);
+}
+
+/* 抽出的高定艺术贺卡头部预览 */
+.env-letter-peek {
+  position: absolute;
+  left: 6.5%;
+  right: 6.5%;
+  top: 9%;
+  bottom: 9%;
+  border-radius: 9px;
+  background: linear-gradient(165deg, #fffcf5 0%, #f5e7cf 100%);
+  border: 1px solid rgba(196, 154, 96, 0.62);
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.24);
+  padding: 8px;
+  z-index: 2;
+  transform: translateY(0);
+  transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.env-peek-border {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  border: 1px solid rgba(186, 140, 78, 0.42);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 14px;
+  color: var(--card-accent);
+  font-family: 'Great Vibes', 'Playfair Display', Georgia, cursive;
+  font-size: 25px;
+}
+.wax-envelope.opened .env-letter-peek {
+  transform: translateY(-58%);
+}
+
+/* 信封前口袋（真实折纸左右与底部叠层 + 烫金细边） */
+.env-pocket {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 3;
+  pointer-events: none;
+}
+.env-pocket-left {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 5px),
+    var(--env-pocket-l);
+  clip-path: polygon(0 0, 52% 55%, 0 100%);
+}
+.env-pocket-right {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 5px),
+    var(--env-pocket-r);
+  clip-path: polygon(100% 0, 48% 55%, 100% 100%);
+}
+.env-pocket-bottom {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 4px),
+    var(--env-pocket-b);
+  clip-path: polygon(0 100%, 50% 48%, 100% 100%);
+  box-shadow: inset 0 -14px 26px rgba(0, 0, 0, 0.34);
+}
+.env-pocket-foil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--env-foil);
+  z-index: 4;
+}
+
+/* 信封顶部 3D 双面翻盖（正面棉纸烫金 + 背面内衬图案） */
+.env-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 61%;
+  z-index: 4;
+  transform-origin: top center;
+  transform-style: preserve-3d;
+  transition: transform 0.82s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.env-flap-front,
+.env-flap-liner {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.env-flap-front {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.025) 0 1px, transparent 1px 4px),
+    var(--env-flap);
+  border-top: 1px solid rgba(255, 232, 186, 0.42);
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.38));
+}
+.env-flap-foil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--env-foil);
+}
+.env-flap-liner {
+  transform: rotateX(180deg);
+  border-top: 1px solid rgba(255, 232, 186, 0.25);
+}
+
+.wax-envelope.opening .env-flap,
+.wax-envelope.opened .env-flap {
+  transform: rotateX(-176deg);
+  z-index: 1;
+}
+
+/* ── 逼真手工倒蜡不规则火漆印章（Organic Wax Seal）──────── */
+.wax-seal-btn {
+  position: absolute;
+  left: 50%;
+  top: 57%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  width: 88px;
+  height: 88px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
+}
+.wax-seal-btn:hover {
+  transform: translate(-50%, -50%) scale(1.07);
+}
+.wax-envelope.opening .wax-seal-btn,
+.wax-envelope.opened .wax-seal-btn {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(1.38) rotate(12deg);
+  pointer-events: none;
+}
+
+.wax-seal-svg {
+  width: 84px;
+  height: 84px;
+  position: relative;
+  z-index: 2;
+  filter:
+    drop-shadow(0 10px 18px rgba(0, 0, 0, 0.62))
+    drop-shadow(0 0 18px var(--wax-halo));
+  animation: waxFloatGlow 2.8s ease-in-out infinite;
+}
+@keyframes waxFloatGlow {
+  0%, 100% { filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.62)) drop-shadow(0 0 14px var(--wax-halo)); }
+  50% { filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 28px var(--wax-halo)); }
+}
+
+.wax-emblem-group {
+  display: none;
+}
+.wax-emblem-group.active {
+  display: inline;
+  filter: drop-shadow(0 1.2px 0.8px rgba(0, 0, 0, 0.42));
+}
+
+/* 待开启流光呼吸环与环绕微星尘 */
+.wax-halo-ring {
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--wax-halo) 65deg,
+    transparent 130deg,
+    var(--wax-halo) 245deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  animation: haloSpin 6.5s linear infinite;
+  opacity: 0.85;
+  pointer-events: none;
+}
+@keyframes haloSpin {
+  to { transform: rotate(360deg); }
+}
+
+.wax-idle-dust {
+  position: absolute;
+  inset: -18px;
+  pointer-events: none;
+  z-index: 1;
+}
+.wax-idle-dust i {
+  position: absolute;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 8px var(--wax-halo);
+  animation: idleDustTwinkle 2.6s ease-in-out infinite;
+}
+.wax-idle-dust i:nth-child(1) { top: 6%; left: 48%; animation-delay: 0s; }
+.wax-idle-dust i:nth-child(2) { top: 24%; right: 6%; animation-delay: 0.45s; }
+.wax-idle-dust i:nth-child(3) { bottom: 20%; right: 8%; animation-delay: 0.9s; }
+.wax-idle-dust i:nth-child(4) { bottom: 4%; left: 50%; animation-delay: 1.35s; }
+.wax-idle-dust i:nth-child(5) { bottom: 24%; left: 6%; animation-delay: 1.8s; }
+.wax-idle-dust i:nth-child(6) { top: 22%; left: 8%; animation-delay: 2.2s; }
+@keyframes idleDustTwinkle {
+  0%, 100% { opacity: 0.18; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+/* 火漆光尘迸溅粒子与扩散光波 */
+.seal-sparks {
+  position: absolute;
+  left: 50%;
+  top: 57%;
+  z-index: 7;
+  pointer-events: none;
+}
+.seal-shockwave {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 18px var(--wax-halo);
+  animation: shockwaveOut 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes shockwaveOut {
+  0% { transform: scale(0.6); opacity: 0.95; }
+  100% { transform: scale(6.4); opacity: 0; }
+}
+.seal-spark {
+  position: absolute;
+  width: var(--sz, 4px);
+  height: var(--sz, 4px);
+  border-radius: 50%;
+  background: var(--sc, #fff2c4);
+  box-shadow: 0 0 12px var(--sc, #ffd278);
+  animation: sparkBurst 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.seal-spark.star {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+@keyframes sparkBurst {
+  0% { transform: translate(0, 0) scale(1.1); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.08); opacity: 0; }
+}
+
+.env-tap-hint {
+  margin-top: 28px;
+  font-size: 13.5px;
+  letter-spacing: 1.8px;
+  color: var(--gold);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  animation: hintPulse 2.2s ease-in-out infinite;
+}
+@keyframes hintPulse {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+.env-from-name {
+  margin-top: 8px;
+  font-size: 12px;
+  letter-spacing: 1.2px;
+  color: var(--muted);
+}
+
+/* ── 第二幕：流动烫金光泽高级纸质艺术贺卡 ──────────────── */
+.act-card-wrap {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  max-width: 460px;
+  opacity: 0;
+  transform: translateY(48px) scale(0.86);
+  pointer-events: none;
+  transition: opacity 0.62s ease, transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+  display: none;
+}
+.recipient-stage[data-act='card'] .act-card-wrap {
+  display: block;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.vintage-card {
+  position: relative;
+  max-height: 86dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 28px 28px 24px;
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(0deg, rgba(160, 120, 72, 0.028) 0 1px, transparent 1px 4px),
+    linear-gradient(165deg, #fffdf7 0%, #f8ebd7 58%, #f1dec0 100%);
+  color: #34211b;
+  border: 1px solid rgba(198, 154, 92, 0.72);
+  box-shadow:
+    0 30px 84px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 8px rgba(255, 252, 244, 0.82),
+    inset 0 0 0 9.5px rgba(186, 138, 74, 0.48),
+    inset 0 0 36px rgba(184, 132, 74, 0.12);
+  user-select: text;
+}
+
+/* 流动烫金微光层（Subtle Foil Shimmer） */
+.vc-foil-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    transparent 24%,
+    rgba(255, 236, 184, 0.24) 44%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(244, 198, 132, 0.20) 56%,
+    transparent 74%
+  );
+  background-size: 240% 240%;
+  animation: cardFoilGlide 7.5s ease-in-out infinite;
+  mix-blend-mode: soft-light;
+}
+@keyframes cardFoilGlide {
+  0%, 100% { background-position: 140% 0%; }
+  50% { background-position: -40% 100%; }
+}
+
+/* 精致角饰花纹 */
+.vc-corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  color: rgba(176, 128, 66, 0.72);
+  pointer-events: none;
+}
+.vc-corner.tl { top: 14px; left: 14px; }
+.vc-corner.tr { top: 14px; right: 14px; transform: scaleX(-1); }
+.vc-corner.bl { bottom: 14px; left: 14px; transform: scaleY(-1); }
+.vc-corner.br { bottom: 14px; right: 14px; transform: scale(-1, -1); }
+
+.vc-back-btn {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  z-index: 3;
+  border: 1px solid rgba(140, 88, 56, 0.32);
+  background: rgba(255, 252, 245, 0.85);
+  color: #5c3328;
+  font-size: 11.5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* 复古邮戳标签 */
+.vc-postmark-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 4px;
+  min-height: 24px;
+}
+.vc-postmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px dashed rgba(154, 102, 58, 0.52);
+  border-radius: 6px;
+  color: rgba(128, 78, 44, 0.82);
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+  background: rgba(255, 250, 240, 0.55);
+}
+.vc-postmark-waves {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.vc-crest {
+  text-align: center;
+  font-size: 20px;
+  color: var(--card-accent);
+  margin-bottom: 2px;
+}
+.vc-heading {
+  margin: 0 0 8px;
+  text-align: center;
+  font-family: 'Great Vibes', 'Playfair Display', 'Songti SC', Georgia, serif;
+  font-size: clamp(32px, 7.2vw, 42px);
+  font-weight: 400;
+  color: var(--card-accent);
+  line-height: 1.2;
+}
+.recipient-stage[data-lang='zh'] .vc-heading {
+  font-family: 'Playfair Display', 'Songti SC', 'STSong', Georgia, serif;
+  font-size: clamp(22px, 5.2vw, 27px);
+  letter-spacing: 2px;
+}
+.vc-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 auto 16px;
+  width: 62%;
+  color: rgba(176, 128, 66, 0.75);
+  font-size: 11px;
+}
+.vc-divider::before,
+.vc-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(182, 134, 72, 0.55), transparent);
+}
+
+.vc-to {
+  font-family: 'Playfair Display', 'Songti SC', 'STSong', Georgia, serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: #4a2322;
+  margin-bottom: 11px;
+}
+.vc-message {
+  font-family: 'Playfair Display', 'Songti SC', 'STSong', 'PingFang SC', serif;
+  font-size: 15px;
+  line-height: 1.88;
+  color: #3d2822;
+  margin-bottom: 18px;
+}
+.vc-message p {
+  margin: 0 0 10px;
+}
+.vc-from {
+  text-align: right;
+  font-family: 'Playfair Display', 'Songti SC', 'STSong', Georgia, serif;
+  font-size: 15px;
+  font-style: italic;
+  color: #693b30;
+  margin-bottom: 22px;
+}
+
+.vc-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+.btn-magic {
+  width: 100%;
+  border: none;
+  border-radius: 999px;
+  padding: 14px 22px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: #fffaf0;
+  cursor: pointer;
+  background: var(--card-btn-grad);
+  background-size: 200% 100%;
+  box-shadow: 0 10px 30px rgba(110, 32, 48, 0.36);
+  animation: magicShimmer 3.2s linear infinite;
+  transition: transform 0.18s ease;
+}
+@keyframes magicShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.btn-magic:active {
+  transform: scale(0.97);
+}
+.vc-touch-link {
+  border: none;
+  background: transparent;
+  color: #7d5648;
+  font-size: 12.5px;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 3px 8px;
+}
+.vc-make-own-link {
+  margin-top: 4px;
+  border: 1px solid rgba(176, 128, 66, 0.35);
+  background: rgba(182, 134, 72, 0.08);
+  color: #7a4c36;
+  font-size: 11.5px;
+  letter-spacing: 0.6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.vc-make-own-link:hover {
+  background: rgba(182, 134, 72, 0.16);
+  border-color: rgba(176, 128, 66, 0.62);
+}
+
+/* ── 第三幕直观双语手势动作小图例 ────────────────────────── */
+.gesture-legend {
+  pointer-events: auto;
+  max-width: min(640px, 94vw);
+  padding: 8px 14px 9px;
+  border-radius: 16px;
+  background: var(--glass);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.gesture-legend.dismissed {
+  display: none;
+}
+.gl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  color: var(--gold);
+  letter-spacing: 0.3px;
+}
+.gl-dismiss {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.gl-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+}
+.gl-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--cream);
+}
+.gl-item i {
+  font-style: normal;
+  font-size: 13px;
+}
+.gl-item b {
+  font-weight: 600;
+}
+.gl-item em {
+  font-style: normal;
+  color: var(--muted);
+}
+.gl-item em::before {
+  content: '· ';
+}
+
+/* ── 模块 3：微信 / WhatsApp 内置浏览器容错遮罩 ────────────── */
+.wv-panel {
+  max-width: 420px;
+  text-align: center;
+  padding-top: 28px;
+}
+.wv-arrow-hint {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(22px, env(safe-area-inset-right));
+  font-size: 38px;
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(255, 217, 138, 0.8);
+  animation: wvBounce 1.1s ease-in-out infinite alternate;
+}
+@keyframes wvBounce {
+  from { transform: translate(0, 0); }
+  to { transform: translate(6px, -6px); }
+}
+.wv-title {
+  margin: 0 0 10px;
+  font-size: 18px;
+  color: var(--gold);
+}
+.wv-desc {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+.wv-steps {
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-soft);
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--cream);
+  margin-bottom: 18px;
+}
+.wv-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── 移动端商业首页与信封适配 ──────────────────────────────── */
+@media (max-width: 860px) {
+  .ld-container {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding-bottom: 24px;
+  }
+  .ld-hero {
+    text-align: center;
+  }
+  .ld-desc {
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .ld-feature-pills {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .ld-row {
+    grid-template-columns: 1fr;
+  }
+  .ld-theme-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .ld-theme-btn {
+    padding: 8px 9px;
+    gap: 7px;
+  }
+  .th-meta strong {
+    font-size: 11.5px;
+  }
+  .th-meta small {
+    font-size: 9.8px;
+  }
+  .ld-form-card {
+    padding: 20px 15px;
+  }
+  .res-actions {
+    grid-template-columns: 1fr;
+  }
+  .vintage-card {
+    padding: 22px 18px 20px;
+  }
+  .pill-mini-btn {
+    padding: 0 10px;
+    font-size: 11.5px;
+    height: 34px;
+  }
+  .gesture-legend {
+    padding: 7px 10px;
+  }
+  .gl-items {
+    gap: 4px 8px;
+  }
+  .gl-item {
+    font-size: 10.5px;
+  }
+}
+
+
+/* ============================================================================
+   60fps GPU 硬件加速、动态算力释放、4 语言选择、12 张照片管理、Email 面板 & 手势微光反馈
+   ============================================================================ */
+
+/* 进入第三幕手势互动后，暂停不可见底层信封/首页的全部 CSS 动画以释放 CPU/GPU 算力 */
+body.magic-active #landing-view *,
+body.magic-active #recipient-stage:not(.active) * {
+  animation-play-state: paused !important;
+}
+
+/* 关键运动层开启 GPU 合成加速 */
+.wax-envelope,
+.env-flap,
+.env-letter-peek,
+.wax-seal-btn,
+.act-card-wrap,
+.vc-foil-sheen,
+.hand-cursor,
+.photo-focus-backdrop {
+  will-change: transform, opacity;
+}
+
+/* 照片聚焦特写时的柔和景深暗化 + 暖金 Bokeh 氛围光晕 */
+.photo-focus-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(255, 214, 146, 0.16) 0%, rgba(16, 8, 18, 0.42) 48%, rgba(4, 2, 8, 0.68) 100%);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.in-memories .photo-focus-backdrop {
+  opacity: 1;
+}
+
+/* 手势识别模型加载微动效 */
+#gesture-status.loading {
+  border-color: var(--gold);
+  animation: statusShimmer 1.4s ease-in-out infinite;
+}
+@keyframes statusShimmer {
+  0%, 100% { box-shadow: 0 0 0 rgba(255, 217, 138, 0); }
+  50% { box-shadow: 0 0 18px rgba(255, 217, 138, 0.48); }
+}
+
+/* 手部微光跟随光点（纯 GPU translate3d，无重排） */
+.hand-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  margin-top: -14px;
+  border-radius: 50%;
+  z-index: 14;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(255, 246, 214, 0.92) 0%, rgba(255, 206, 132, 0.42) 46%, transparent 74%);
+  box-shadow: 0 0 22px rgba(255, 214, 140, 0.65);
+  transition: opacity 0.25s ease;
+}
+.hand-cursor.visible {
+  opacity: 0.9;
+}
+
+/* 4 语言切换栏 + EN⇄中文 快切按钮 */
+.lang-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ld-lang-quick {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: rgba(255, 217, 138, 0.14);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.2s;
+}
+.ld-lang-quick:hover {
+  background: rgba(255, 217, 138, 0.24);
+  transform: translate3d(0, -1px, 0);
+}
+.lang-chips {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.lang-chips.compact {
+  padding: 2px;
+}
+.lang-chip {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.lang-chips.compact .lang-chip {
+  font-size: 10.5px;
+  padding: 4px 6px;
+}
+.lang-chip.active {
+  background: rgba(255, 217, 138, 0.22);
+  color: var(--gold);
+  font-weight: 600;
+}
+
+/* 表单字数提示 & 12 张照片管理区块 */
+.ld-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.ld-label-row label {
+  margin-bottom: 0;
+}
+.ld-char-count {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ld-char-count.over {
+  color: #ff9ab0;
+}
+.ld-photo-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 217, 138, 0.16);
+  color: var(--gold);
+  border: 1px solid var(--border-soft);
+}
+.ld-photo-drop {
+  border: 1.5px dashed var(--border);
+  border-radius: 13px;
+  padding: 12px 12px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.ld-photo-drop.dragover,
+.ld-photo-drop:hover {
+  border-color: var(--gold);
+  background: rgba(255, 217, 138, 0.08);
+}
+.ld-photo-drop-hint {
+  margin: 0 0 9px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.ld-photo-toolbar {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ld-mini-btn {
+  padding: 5px 11px;
+  font-size: 11.5px;
+  border-radius: 999px;
+}
+.ld-mini-btn.subtle {
+  opacity: 0.8;
+}
+
+.upload-progress {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.upload-progress-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.upload-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--gold), var(--accent));
+  transition: width 0.2s ease;
+}
+.upload-progress-text {
+  font-size: 11px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.ld-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 9px;
+}
+.ld-photo-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.35);
+}
+.ld-photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ld-photo-del {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(14, 8, 18, 0.82);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ld-photo-del:hover {
+  background: rgba(224, 52, 78, 0.92);
+}
+.ld-photo-badge.cloud {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(16, 46, 36, 0.82);
+  color: #9bf5d0;
+}
+.ld-photo-cloud-note {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.ld-photo-cloud-note.cloud-ok {
+  color: #9cf5ce;
+}
+
+/* Module 6：Email 直接发送信封面板 */
+.email-send-box {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-soft);
+}
+.email-sec-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+.email-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.email-row input {
+  flex: 1 1 170px;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--cream);
+  font-size: 12.5px;
+}
+.email-btn {
+  padding: 8px 12px;
+  font-size: 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .ld-photo-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .lang-chips.compact {
+    display: none;
+  }
+}
+
+
+/* ============================================================================
+   模块 1 & 2 极致性能与极简沉浸 HUD：
+   - 彻底移除大面积 backdrop-filter: blur 与动态 drop-shadow 滤镜开销
+   - 非激活状态下的首页/信封彻底 display: none 移出渲染树，释放全部 GPU 合成层
+   - 自动隐退极简 3 秒轻提示 + 角落低透明度纯图标栏
+   ============================================================================ */
+
+#scene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  display: block;
+  touch-action: none;
+}
+
+/* 彻底禁用覆盖在动画之上的重型实时模糊滤镜 */
+.landing-view,
+.ld-form-card,
+.recipient-stage,
+.modal-backdrop,
+.env-mute-btn,
+.lang-chips,
+#toast {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.landing-view {
+  background: radial-gradient(circle at 22% 28%, rgba(28, 10, 20, 0.78), rgba(7, 3, 10, 0.90));
+}
+.ld-form-card {
+  background: rgba(20, 8, 14, 0.94);
+}
+.modal-backdrop {
+  background: rgba(6, 3, 10, 0.80);
+}
+
+/* 进入互动场景或隐藏态时，彻底 display: none 移出渲染树（非仅 opacity: 0） */
+.landing-view:not(.active),
+.recipient-stage:not(.active),
+.modal-backdrop:not(.open) {
+  display: none !important;
+}
+
+/* 替换耗能的 SVG filter 动画为纯 GPU transform 轻盈呼吸 */
+.wax-seal-svg {
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+  animation: waxGentleScale 3s ease-in-out infinite;
+}
+@keyframes waxGentleScale {
+  0%, 100% { transform: scale3d(1, 1, 1); }
+  50% { transform: scale3d(1.035, 1.035, 1); }
+}
+
+/* 第三幕前 3 秒轻提示，随后柔和完全隐退 */
+.imm-whisper {
+  position: fixed;
+  bottom: max(30px, calc(env(safe-area-inset-bottom) + 18px));
+  left: 50%;
+  transform: translate3d(-50%, 8px, 0);
+  z-index: 25;
+  pointer-events: none;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(14, 8, 16, 0.58);
+  border: 1px solid rgba(255, 224, 168, 0.22);
+  color: rgba(255, 244, 224, 0.88);
+  font-size: 12.5px;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.85s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.imm-whisper.show {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+/* 角落低透明度极简纯图标栏（仅在第三幕 magic-active 显示，无操作自动淡化） */
+.imm-corner-bar {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 30;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.36;
+  transition: opacity 0.6s ease;
+}
+body.magic-active .imm-corner-bar {
+  display: flex;
+}
+.imm-corner-bar.awake,
+.imm-corner-bar:hover {
+  opacity: 0.94;
+}
+
+.imm-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 224, 170, 0.22);
+  background: rgba(14, 8, 16, 0.62);
+  color: var(--cream);
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.2s, background 0.2s;
+}
+.imm-icon-btn:hover,
+.imm-icon-btn.active {
+  border-color: var(--gold);
+  background: rgba(255, 217, 138, 0.18);
+  transform: translate3d(0, -1px, 0);
+}
+.imm-own-pill {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 170, 0.22);
+  background: rgba(14, 8, 16, 0.62);
+  color: var(--gold);
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.2s, background 0.2s;
+}
+.imm-own-pill:hover {
+  border-color: var(--gold);
+  background: rgba(255, 217, 138, 0.18);
+}
+
+/* 极简轻量弹出菜单（切换 4 特效 / 3 首圣诞音乐） */
+.imm-popover {
+  position: fixed;
+  top: max(56px, calc(env(safe-area-inset-top) + 46px));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 40;
+  min-width: 196px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(18, 9, 18, 0.94);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+}
+.imm-popover.open {
+  display: flex;
+}
+.imm-pop-title {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 3px 8px 5px;
+}
+.imm-pop-item {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cream);
+  font-size: 12.5px;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s;
+}
+.imm-pop-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.imm-pop-item.active {
+  border-color: var(--gold);
+  background: rgba(255, 217, 138, 0.16);
+  color: var(--gold);
+}
+
+/* 摄像头小窗仅在 magic-active 且开启手势时显示 */
+body:not(.magic-active) #webcam-wrapper {
+  display: none !important;
+}
+#webcam-wrapper {
+  bottom: max(18px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
+}
+
+@media (max-width: 640px) {
+  .imm-own-pill {
+    padding: 0 8px;
+    font-size: 10.5px;
+  }
+  .imm-icon-btn {
+    width: 31px;
+    height: 31px;
+    font-size: 13px;
+  }
+  .imm-whisper {
+    font-size: 11.5px;
+    max-width: 90vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* 3D Starlit 与 2D 轻特效互斥切换的柔和淡入淡出过渡 */
+.stage-layer {
+  opacity: 1;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.stage-layer.fx-fading {
+  opacity: 0;
+}
+
+/* 三币种收款切换栏（¥4.99 CNY / €1.99 EUR / $1.99 USD） */
+.pay-currency-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.pay-curr-tab {
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+.pay-curr-tab:hover {
+  border-color: var(--border);
+  color: var(--cream);
+}
+.pay-curr-tab.active {
+  border-color: var(--gold);
+  background: rgba(255, 217, 138, 0.18);
+  color: var(--gold);
+}
+.pay-methods {
+  margin-top: 9px;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.3px;
 }

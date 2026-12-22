@@ -1,14 +1,19 @@
 /**
- * 3D 拍立得记忆照片墙管理器：
- * - 默认不含内置占位图，支持手机相册 / 电脑直接多选上传
- * - 自动将手机高清原图安全压缩至 900px（体积小、加载快、防止手机 WebGL 爆显存）
- * - 双重保存机制：
- *   1. 本机 IndexedDB 自动保存（手机刷新不丢）
- *   2. 一键「同步保存给对方看」：通过 GitHub 官方 Contents API 将照片数据直接保存到仓库的
- *      assets/photos/shared-photos.json，约 30 秒后对方打开同一网址就能直接看到全部照片！
+ * 3D 复古拍立得烫金记忆照片墙（支持最多 12 张照片 + 双环错落螺旋排布 + 聚焦暖金光晕 + 完整显存释放）：
+ * - 视觉升级：复古奶白拍立得白边 + 细烫金金属外框 + 聚焦特写时的柔和暖金 Bokeh 背光光晕
+ * - 12 张排布优化：双层错落黄金角螺旋（内/外环半径交替 + 均匀纵轴分层），满载 12 张互不遮挡
+ * - 数据统一对接 src/services/photoStorage.js（5 张内置冬日示例图 + Cloudinary 短 public_id + IndexedDB 本地兜底）
+ * - 删除/重置照片时严格 dispose() 对应几何体、材质与纹理，确保手机端长期运行不泄露显存
  */
 import * as THREE from 'three';
 import { SCENE_CONFIG } from './config.js';
+import {
+  MAX_PHOTOS,
+  getPresetPhotos,
+  loadLocalPhotos,
+  saveLocalPhotos,
+  processPhotoFiles,
+} from '../src/services/photoStorage.js';
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const _tmpScale = new THREE.Vector3();
@@ -16,106 +21,19 @@ const _tmpTarget = new THREE.Vector3();
 const _tmpLook = new THREE.Vector3();
 const _invMatrix = new THREE.Matrix4();
 
-const DB_NAME = 'starlit-xmas-photos-v2';
-const STORE_NAME = 'state';
-const SHARED_JSON_PATH = 'assets/photos/shared-photos.json';
-const GH_OWNER = 'ZeqiangWang';
-const GH_REPO = 'starlit-christmas-card';
-
-function openPhotoDb() {
-  return new Promise((resolve) => {
-    if (!window.indexedDB) return resolve(null);
-    try {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          db.createObjectStore(STORE_NAME, { keyPath: 'key' });
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-async function readLocalRecord() {
-  const db = await openPhotoDb();
-  if (!db) return null;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get('gallery');
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-async function saveLocalRecord(photos, updatedAt = Date.now()) {
-  const db = await openPhotoDb();
-  if (!db) return;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put({
-        key: 'gallery',
-        updatedAt,
-        photos,
-      });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
-}
-
-/** 安全 UTF-8 字符串转 Base64（分块处理，支持数 MB 照片 JSON 不爆栈） */
-function utf8ToBase64(str) {
-  const bytes = new TextEncoder().encode(str);
-  const chunk = 0x8000;
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-/** 将手机高像素原图压缩到 900px 以内（兼顾高清画质与手机端秒开加载） */
-function compressImageFile(file, maxSide = 900) {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onerror = () => resolve('');
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => resolve(reader.result || '');
-      img.onload = () => {
-        const iw = img.naturalWidth || img.width;
-        const ih = img.naturalHeight || img.height;
-        if (!iw || !ih) return resolve(reader.result || '');
-        const scale = Math.min(1, maxSide / Math.max(iw, ih));
-        const cw = Math.max(1, Math.round(iw * scale));
-        const ch = Math.max(1, Math.round(ih * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, cw, ch);
-        try {
-          resolve(canvas.toDataURL('image/jpeg', 0.80));
-        } catch {
-          resolve(reader.result || '');
-        }
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
+function createBokehHaloTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255, 224, 152, 0.72)');
+  g.addColorStop(0.55, 'rgba(255, 196, 130, 0.24)');
+  g.addColorStop(1, 'rgba(255, 180, 120, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export class PhotoWall {
@@ -123,160 +41,139 @@ export class PhotoWall {
     this.mainGroup = mainGroup;
     this.group = new THREE.Group();
     this.mainGroup.add(this.group);
-    this.items = []; // { mesh, meta, posTree, posScatter, spinSpeed, baseScale, url }
+
+    this.items = []; // { id, kind, publicId, url, title, mesh, haloMat, meta, posTree, posScatter, baseScale }
     this.loader = new THREE.TextureLoader();
-    this.frameMat = new THREE.MeshStandardMaterial({
-      color: 0xd4ad68,
-      metalness: 0.72,
-      roughness: 0.34,
-      envMapIntensity: 0.85,
-      emissive: 0x261500,
-      emissiveIntensity: 0.14,
+    this.loader.setCrossOrigin('anonymous');
+
+    // 细烫金画框材质
+    this.goldRimMat = new THREE.MeshStandardMaterial({
+      color: 0xe6c178,
+      metalness: 0.78,
+      roughness: 0.28,
+      envMapIntensity: 0.9,
+      emissive: 0x331c04,
+      emissiveIntensity: 0.16,
     });
+    // 复古拍立得暖白纸边材质
+    this.polaroidMat = new THREE.MeshStandardMaterial({
+      color: 0xfbf5e9,
+      metalness: 0.04,
+      roughness: 0.78,
+      emissive: 0x241c12,
+      emissiveIntensity: 0.12,
+    });
+    this.bokehHaloTex = createBokehHaloTexture();
     this.slideImpulse = 0;
+    this.onChange = null; // 状态变更回调，保持单一数据源全链路实时同步
   }
 
   getMeshes() {
     return this.items.map((it) => it.mesh);
   }
 
+  getPhotoDataList() {
+    return this.items.map((it) => ({
+      id: it.id,
+      kind: it.kind,
+      publicId: it.publicId || '',
+      url: it.url,
+      title: it.title || it.meta?.title || '',
+    }));
+  }
+
   triggerSlide(dir) {
     this.slideImpulse = dir * 3.8;
   }
 
-  serialize() {
-    return this.items.map((it) => ({
-      url: it.url,
-      title: it.meta?.title || '回忆',
-    }));
+  disposeEntry(it) {
+    if (!it) return;
+    this.group.remove(it.mesh);
+    it.mesh.traverse((child) => {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material && child.material !== this.goldRimMat && child.material !== this.polaroidMat) {
+        if (child.material.map && child.material.map !== this.bokehHaloTex) {
+          child.material.map.dispose();
+        }
+        child.material.dispose();
+      }
+    });
   }
 
   clear() {
-    this.items.forEach((it) => {
-      this.group.remove(it.mesh);
-      it.mesh.traverse((child) => {
-        if (child.geometry) child.geometry.dispose();
-        if (child.material && child.material !== this.frameMat) {
-          if (child.material.map) child.material.map.dispose();
-          child.material.dispose();
-        }
-      });
-    });
+    this.items.forEach((it) => this.disposeEntry(it));
     this.items = [];
   }
 
-  async clearAllAndSave() {
+  /** 按统一数据源列表同步重建 3D 照片墙（跨设备链接、首页编辑、预览抽屉共享此入口） */
+  async setPhotos(photoDataList = [], persistLocal = true) {
     this.clear();
-    await saveLocalRecord([], Date.now());
+    const list = (photoDataList || []).slice(0, MAX_PHOTOS);
+    for (const row of list) {
+      if (!row?.url) continue;
+      const tex = await this.loadTexture(row.url);
+      if (tex) {
+        this.addTexture(tex, {
+          id: row.id || `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          kind: row.kind || 'remote',
+          publicId: row.publicId || '',
+          url: row.url,
+          title: row.title || 'Holiday Memory',
+        });
+      }
+    }
+    this.layout();
+    if (persistLocal) await saveLocalPhotos(this.getPhotoDataList());
+    this.onChange?.(this.getPhotoDataList());
   }
 
-  async removeAt(index) {
+  /** 启动初始化：优先使用本地已编辑照片，否则加载 5 张内置精美圣诞示例图 */
+  async initDefaultPhotos() {
+    const local = await loadLocalPhotos();
+    if (local && Array.isArray(local.photos)) {
+      await this.setPhotos(local.photos, false);
+      return;
+    }
+    await this.setPhotos(getPresetPhotos(), false);
+  }
+
+  async restorePresets(persistLocal = true) {
+    await this.setPhotos(getPresetPhotos(), persistLocal);
+  }
+
+  async clearAllAndSave(persistLocal = true) {
+    this.clear();
+    if (persistLocal) await saveLocalPhotos([]);
+    this.onChange?.([]);
+  }
+
+  async removeAt(index, persistLocal = true) {
     if (index < 0 || index >= this.items.length) return;
     const [removed] = this.items.splice(index, 1);
-    if (removed) {
-      this.group.remove(removed.mesh);
-      removed.mesh.traverse((child) => {
-        if (child.geometry) child.geometry.dispose();
-        if (child.material && child.material !== this.frameMat) {
-          if (child.material.map) child.material.map.dispose();
-          child.material.dispose();
-        }
-      });
-    }
+    this.disposeEntry(removed);
     this.layout();
-    await saveLocalRecord(this.serialize(), Date.now());
+    if (persistLocal) await saveLocalPhotos(this.getPhotoDataList());
+    this.onChange?.(this.getPhotoDataList());
   }
 
-  /** 读取云端共享的 shared-photos.json（对方打开链接直接看到的最新照片） */
-  async fetchSharedJson() {
-    try {
-      const res = await fetch(`./${SHARED_JSON_PATH}?t=${Date.now()}`, { cache: 'no-cache' });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (data && Array.isArray(data.photos)) return data;
-    } catch {}
-    return null;
-  }
-
-  /**
-   * 启动时智能加载：
-   * - 对比云端 shared-photos.json 与本机 IndexedDB 的 updatedAt，谁更新用谁
-   * - 对方手机首次打开无本地缓存，会直接加载云端 shared-photos.json 看到你上传的照片！
-   */
-  async loadFromConfig(photoList = []) {
-    this.clear();
-    const [remote, local] = await Promise.all([this.fetchSharedJson(), readLocalRecord()]);
-
-    let chosen = [];
-    const remoteTs = remote?.updatedAt || 0;
-    const localTs = local?.updatedAt || 0;
-
-    if (remote && remoteTs >= localTs && remote.photos.length > 0) {
-      chosen = remote.photos;
-    } else if (local && Array.isArray(local.photos) && local.photos.length > 0) {
-      chosen = local.photos;
-    } else if (remote && remote.photos.length > 0) {
-      chosen = remote.photos;
-    } else {
-      chosen = (photoList || [])
-        .filter((item) => item && item.src)
-        .map((item) => ({ url: item.src, title: item.title || '回忆' }));
+  /** 批量添加照片（带 ≤600px/≤60KB 压缩 + Cloudinary 并发限流 3 + 进度回调 + 12 张上限） */
+  async addUploadedFiles(files, onProgress = null, persistLocal = true) {
+    const res = await processPhotoFiles(files, this.items.length, onProgress);
+    let addedCount = 0;
+    for (const item of res.added) {
+      if (this.items.length >= MAX_PHOTOS) break;
+      const tex = await this.loadTexture(item.url);
+      if (tex) {
+        this.addTexture(tex, item);
+        addedCount++;
+      }
     }
-
-    for (const row of chosen.slice(0, SCENE_CONFIG.photos.maxCount)) {
-      const tex = row.url ? await this.loadTexture(row.url) : null;
-      if (tex) this.addTexture(tex, { title: row.title || '回忆', date: '', note: '' }, row.url);
+    if (addedCount > 0) {
+      this.layout();
+      if (persistLocal) await saveLocalPhotos(this.getPhotoDataList());
+      this.onChange?.(this.getPhotoDataList());
     }
-    this.layout();
-  }
-
-  /**
-   * 手机端一键将当前已上传的照片直接保存到 GitHub 仓库（assets/photos/shared-photos.json），
-   * 约 30 秒后 GitHub Pages 自动更新，对方打开同一网址就能直接看到！
-   */
-  async syncToGitHub(token) {
-    const cleanToken = String(token || '').trim();
-    if (!cleanToken) throw new Error('请先填写 GitHub Token');
-
-    const apiUrl = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${SHARED_JSON_PATH}`;
-    const headers = {
-      Authorization: `Bearer ${cleanToken}`,
-      Accept: 'application/vnd.github+json',
-    };
-
-    let sha;
-    const getRes = await fetch(apiUrl, { headers });
-    if (getRes.ok) {
-      const meta = await getRes.json();
-      sha = meta.sha;
-    } else if (getRes.status === 401 || getRes.status === 403) {
-      throw new Error('GitHub Token 无效或缺少仓库写入权限（Contents: Read and write）');
-    }
-
-    const updatedAt = Date.now();
-    const payload = {
-      updatedAt,
-      photos: this.serialize(),
-    };
-    const body = {
-      message: `chore: sync ${payload.photos.length} memory photos from device`,
-      content: utf8ToBase64(JSON.stringify(payload)),
-      ...(sha ? { sha } : {}),
-    };
-
-    const putRes = await fetch(apiUrl, {
-      method: 'PUT',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    if (!putRes.ok) {
-      const errData = await putRes.json().catch(() => ({}));
-      throw new Error(errData.message || `同步失败（HTTP ${putRes.status}）`);
-    }
-
-    await saveLocalRecord(payload.photos, updatedAt);
-    return payload.photos.length;
+    return { addedCount, overflow: res.overflow, cloudFailed: res.cloudFailed };
   }
 
   loadTexture(url) {
@@ -285,6 +182,7 @@ export class PhotoWall {
         url,
         (tex) => {
           tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = 2;
           resolve(tex);
         },
         undefined,
@@ -293,99 +191,107 @@ export class PhotoWall {
     });
   }
 
-  addTexture(texture, meta, displayUrl) {
-    if (this.items.length >= SCENE_CONFIG.photos.maxCount) {
+  addTexture(texture, data) {
+    if (this.items.length >= MAX_PHOTOS) {
       texture.dispose();
       return null;
     }
 
-    let w = 1.4;
-    let h = 1.65;
+    let w = 1.38;
+    let h = 1.62;
     if (texture.image && texture.image.width && texture.image.height) {
       const aspect = texture.image.width / texture.image.height;
-      const maxDim = 1.68;
+      const maxDim = 1.64;
       if (aspect >= 1) {
         w = maxDim;
-        h = maxDim / Math.min(aspect, 1.9);
+        h = maxDim / Math.min(aspect, 1.85);
       } else {
         h = maxDim;
-        w = maxDim * Math.max(aspect, 0.56);
+        w = maxDim * Math.max(aspect, 0.58);
       }
     }
 
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.14, h + 0.14, 0.055),
-      this.frameMat
+    // 拍立得白边（下方留白稍宽，复古相纸感）+ 外圈细烫金框 + 柔和暖金背光光晕
+    const padSide = 0.11;
+    const padTop = 0.11;
+    const padBottom = 0.26;
+    const cardW = w + padSide * 2;
+    const cardH = h + padTop + padBottom;
+    const photoOffsetY = (padBottom - padTop) * 0.5;
+
+    const goldRim = new THREE.Mesh(
+      new THREE.BoxGeometry(cardW + 0.055, cardH + 0.055, 0.042),
+      this.goldRimMat
     );
-    const photo = new THREE.Mesh(
+    const polaroidBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(cardW, cardH, 0.054),
+      this.polaroidMat
+    );
+    const photoMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ map: texture, color: 0xd6cfc6, side: THREE.DoubleSide, fog: false })
+      new THREE.MeshBasicMaterial({ map: texture, color: 0xf4eee6, side: THREE.DoubleSide, fog: false })
     );
-    photo.position.z = 0.036;
+    photoMesh.position.set(0, photoOffsetY, 0.032);
+
+    const haloMat = new THREE.MeshBasicMaterial({
+      map: this.bokehHaloTex,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    });
+    const haloPlane = new THREE.Mesh(new THREE.PlaneGeometry(cardW * 1.95, cardH * 1.95), haloMat);
+    haloPlane.position.z = -0.04;
 
     const holder = new THREE.Group();
-    holder.add(frame, photo);
-    holder.scale.setScalar(0.95);
+    holder.add(haloPlane, goldRim, polaroidBoard, photoMesh);
+    holder.scale.setScalar(0.9);
     this.group.add(holder);
 
-    const rSc = 11 + Math.random() * 11;
+    const rSc = 11.5 + Math.random() * 11;
     const th = Math.random() * Math.PI * 2;
     const ph = Math.acos(2 * Math.random() - 1);
 
     const entry = {
+      id: data.id,
+      kind: data.kind,
+      publicId: data.publicId || '',
+      url: data.url,
+      title: data.title || 'Memory',
       mesh: holder,
-      meta,
-      url: displayUrl,
-      baseScale: 0.95,
+      haloMat,
+      meta: { title: data.title || 'Memory', date: '', note: '' },
+      baseScale: 0.9,
       posTree: new THREE.Vector3(),
       posScatter: new THREE.Vector3(
         rSc * Math.sin(ph) * Math.cos(th),
         rSc * Math.cos(ph) * 0.65 + 1.8,
         rSc * Math.sin(ph) * Math.sin(th)
       ),
-      spinSpeed: new THREE.Vector3(
-        (Math.random() - 0.5) * 0.35,
-        (Math.random() - 0.5) * 0.45,
-        (Math.random() - 0.5) * 0.25
-      ),
     };
     this.items.push(entry);
     return entry;
   }
 
-  async addUploadedFiles(files) {
-    const imgs = Array.from(files || []).filter(
-      (f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name)
-    );
-    if (!imgs.length) return 0;
-    let added = 0;
-    for (const file of imgs) {
-      if (this.items.length >= SCENE_CONFIG.photos.maxCount) break;
-      const dataUrl = await compressImageFile(file, 900);
-      if (!dataUrl) continue;
-      const tex = await this.loadTexture(dataUrl);
-      if (tex) {
-        const title = file.name.replace(/\.[^.]+$/, '').slice(0, 18) || '新的回忆';
-        this.addTexture(tex, { title, date: '', note: '' }, dataUrl);
-        added++;
-      }
-    }
-    this.layout();
-    if (added > 0) await saveLocalRecord(this.serialize(), Date.now());
-    return added;
-  }
-
+  /**
+   * 12 张满载无遮挡双环螺旋排布：
+   * - 均匀纵轴分层 + 奇偶内外环半径错落（+0 / +1.65），满 12 张层次立体、互不重叠
+   */
   layout() {
-    if (!this.items.length) return;
+    const n = this.items.length;
+    if (!n) return;
     const fullH = SCENE_CONFIG.particles.treeHeight;
-    const h = fullH * 0.82;
-    const stepY = h / this.items.length;
+    const h = fullH * 0.84;
+    const stepY = h / n;
 
     this.items.forEach((it, i) => {
-      const y = -h / 2 + stepY * i + stepY / 2 - 0.4;
+      const y = -h / 2 + stepY * i + stepY / 2 - 0.35;
       const normH = (y + fullH / 2) / fullH;
-      const r = Math.max(SCENE_CONFIG.particles.treeRadius * (1.0 - normH) * 0.94, 1.5) + 2.65;
-      const angle = normH * Math.PI * 2 * SCENE_CONFIG.photos.loops + i * GOLDEN_ANGLE;
+      const baseR = Math.max(SCENE_CONFIG.particles.treeRadius * (1.0 - normH) * 0.92, 1.9) + 2.4;
+      const ringOffset = i % 2 === 0 ? 0 : 1.55;
+      const r = baseR + ringOffset;
+      const angle = i * GOLDEN_ANGLE * 1.15 + normH * Math.PI * 2 * 2.2;
       it.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
     });
   }
@@ -394,7 +300,7 @@ export class PhotoWall {
     const n = this.items.length;
     if (!n) return;
 
-    this.slideImpulse *= Math.exp(-7.5 * dt);
+    this.slideImpulse *= Math.exp(-7.8 * dt);
     const isNarrow = window.innerWidth < 640;
     const frontZ = Math.max(camera.position.z - (isNarrow ? 18.5 : 17.5), 22);
     const spacingX = isNarrow ? 5.8 : 7.6;
@@ -404,6 +310,7 @@ export class PhotoWall {
     this.items.forEach((it, idx) => {
       let target;
       let s;
+      let targetHalo = 0.22;
 
       if (mode === 'MEMORIES') {
         let rel = idx - activeIndex;
@@ -411,11 +318,11 @@ export class PhotoWall {
         if (rel < -n / 2) rel += n;
 
         const absRel = Math.abs(rel);
-        const bob = Math.sin(elapsed * 1.4 + idx * 1.2) * 0.22;
+        const bob = Math.sin(elapsed * 1.35 + idx * 1.15) * 0.2;
 
         if (absRel <= 3) {
           const worldX = rel * spacingX + this.slideImpulse;
-          const worldY = (rel === 0 ? 1.8 : 1.5 - absRel * 0.25) + bob;
+          const worldY = (rel === 0 ? 1.7 : 1.4 - absRel * 0.24) + bob;
           const worldZ = frontZ - absRel * absRel * 1.9 - absRel * 2.2;
           _tmpTarget.set(worldX, worldY, worldZ).applyMatrix4(_invMatrix);
           target = _tmpTarget;
@@ -423,10 +330,19 @@ export class PhotoWall {
           _tmpLook.set(camera.position.x + worldX * 0.22, camera.position.y, camera.position.z);
           it.mesh.lookAt(_tmpLook);
 
-          if (rel === 0) s = isNarrow ? 2.9 : 3.85;
-          else if (absRel === 1) s = isNarrow ? 1.85 : 2.35;
-          else if (absRel === 2) s = isNarrow ? 1.3 : 1.65;
-          else s = 1.1;
+          if (rel === 0) {
+            s = isNarrow ? 2.75 : 3.6;
+            targetHalo = 0.72 + Math.sin(elapsed * 2.2) * 0.1;
+          } else if (absRel === 1) {
+            s = isNarrow ? 1.72 : 2.18;
+            targetHalo = 0.28;
+          } else if (absRel === 2) {
+            s = isNarrow ? 1.24 : 1.55;
+            targetHalo = 0.16;
+          } else {
+            s = 1.0;
+            targetHalo = 0.1;
+          }
         } else {
           const bgAngle = (idx / n) * Math.PI * 2 + elapsed * 0.08;
           const bgR = isNarrow ? 18 : 23;
@@ -437,21 +353,29 @@ export class PhotoWall {
           ).applyMatrix4(_invMatrix);
           target = _tmpTarget;
           it.mesh.lookAt(camera.position);
-          s = 1.05;
+          s = 0.96;
+          targetHalo = 0.12;
         }
       } else if (mode === 'GALAXY') {
         target = it.posScatter;
         s = 0.001;
+        targetHalo = 0.0;
       } else {
-        target = it.posTree;
+        const floatY = Math.sin(elapsed * 1.1 + idx * 0.95) * 0.24;
+        _tmpTarget.set(it.posTree.x, it.posTree.y + floatY, it.posTree.z);
+        target = _tmpTarget;
         it.mesh.lookAt(0, it.mesh.position.y, 0);
         it.mesh.rotateY(Math.PI);
         s = it.baseScale;
+        targetHalo = 0.26;
       }
 
-      const speed = mode === 'MEMORIES' ? 5.6 : 2.6;
+      const speed = mode === 'MEMORIES' ? 6.0 : 2.8;
       it.mesh.position.lerp(target, 1 - Math.exp(-speed * dt));
-      it.mesh.scale.lerp(_tmpScale.setScalar(s), 1 - Math.exp(-4.8 * dt));
+      it.mesh.scale.lerp(_tmpScale.setScalar(s), 1 - Math.exp(-5.2 * dt));
+      if (it.haloMat) {
+        it.haloMat.opacity += (targetHalo - it.haloMat.opacity) * (1 - Math.exp(-5.5 * dt));
+      }
     });
   }
 }
