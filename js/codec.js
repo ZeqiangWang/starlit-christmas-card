@@ -64,13 +64,17 @@ const VALID_LANGS = ['en', 'zh', 'fr', 'es'];
  */
 export async function encodeCardPayload(data) {
   const lang = VALID_LANGS.includes(data.lang) ? data.lang : 'en';
-  const compact = {
-    t: String(data.to || '').trim().slice(0, 48),
-    f: String(data.from || '').trim().slice(0, 48),
-    m: String(data.msg || '').trim().slice(0, 600),
-    l: lang,
-    c: data.theme || 'classicRed',
-  };
+  const theme = data.theme || 'classicRed';
+  const compact = {};
+  const cleanTo = String(data.to || '').trim().slice(0, 48);
+  const cleanFrom = String(data.from || '').trim().slice(0, 48);
+  const cleanMsg = String(data.msg || '').trim().slice(0, 600);
+  if (cleanTo) compact.t = cleanTo;
+  if (cleanFrom) compact.f = cleanFrom;
+  if (cleanMsg) compact.m = cleanMsg;
+  if (lang !== 'en') compact.l = lang;
+  if (theme !== 'classicRed') compact.c = theme;
+
   const postmark = String(data.postmark || '').trim().slice(0, 44);
   if (postmark) compact.p = postmark;
   const headerStyle = data.headerStyle || 'mc';
@@ -78,7 +82,12 @@ export async function encodeCardPayload(data) {
   if (data.fxShort && data.fxShort !== 'st') compact.x = String(data.fxShort).slice(0, 4);
   if (data.bgmShort && data.bgmShort !== 'sc') compact.b = String(data.bgmShort).slice(0, 4);
   if (Array.isArray(data.photoTokens)) {
-    compact.ph = data.photoTokens.slice(0, 12).map((s) => String(s).slice(0, 180));
+    const isDefaultPresets =
+      data.photoTokens.length === 5 &&
+      data.photoTokens.every((tok, idx) => tok === `p${idx + 1}`);
+    if (!isDefaultPresets) {
+      compact.ph = data.photoTokens.slice(0, 12).map((s) => String(s).slice(0, 180));
+    }
   }
 
   const rawBytes = new TextEncoder().encode(JSON.stringify(compact));

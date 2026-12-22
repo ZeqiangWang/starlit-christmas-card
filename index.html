@@ -292,10 +292,23 @@
               🔒 Unlock Your Personal Link
             </button>
 
-            <!-- 解锁后展示生成的专属链接、转发与 Email 直接发送信封 -->
+            <!-- 解锁后展示专属复古火漆信件图片、自适应中英分享按钮与 Email 直接发送信封 -->
             <div id="generated-box" class="generated-box" hidden>
-              <div id="res-title" class="res-title">🎉 Your Wax-Sealed Card Link Is Ready</div>
-              <input id="generated-url" class="res-url-input" type="text" readonly />
+              <div id="res-title" class="res-title">🎉 Your Wax-Sealed Card Is Ready</div>
+
+              <!-- 专属高清火漆信件图片预览（1080×1440 含可秒扫二维码，支持手机长按保存） -->
+              <div id="poster-card-wrap" class="poster-card-wrap">
+                <div class="poster-preview-frame">
+                  <img id="poster-preview-img" class="poster-preview-img" alt="Wax-Sealed Christmas Letter" />
+                </div>
+                <p id="poster-tip" class="poster-tip">Scan QR to unseal · Long-press on mobile to save</p>
+                <div class="poster-actions">
+                  <button type="button" id="btn-share-poster" class="btn-primary poster-share-btn">💌 Share Letter Image</button>
+                  <button type="button" id="btn-save-poster" class="btn-ghost poster-save-btn">⬇️ Save Image</button>
+                </div>
+              </div>
+
+              <!-- 2×2 中英文自适应分享按钮区 -->
               <div class="res-actions">
                 <button type="button" id="btn-copy-link" class="btn-primary">📋 Copy Card Link</button>
                 <button type="button" id="btn-share-wa" class="btn-ghost">Share on WhatsApp</button>
@@ -312,6 +325,12 @@
                   <button type="button" id="btn-open-gmail" class="btn-ghost email-btn">Open in Gmail</button>
                 </div>
               </div>
+
+              <!-- 原始直链折叠为底部辅助项，避免冗长网址破坏视觉仪式感 -->
+              <details class="res-url-details">
+                <summary id="res-url-toggle" class="res-url-toggle">🔗 View raw card link</summary>
+                <input id="generated-url" class="res-url-input" type="text" readonly />
+              </details>
             </div>
           </div>
         </section>
@@ -677,6 +696,7 @@
       </div>
     </div>
 
+    <script src="./vendor/qrcode.js"></script>
     <script type="module" src="./js/main.js"></script>
   </body>
 </html>

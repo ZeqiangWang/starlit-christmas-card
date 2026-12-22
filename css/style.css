@@ -1455,30 +1455,64 @@ body:not(.magic-active) #top-controls {
   margin-top: 2px;
 }
 
-/* 生成的专属链接结果区 */
+/* 生成的专属复古火漆信件图片与自适应分享结果区 */
 .generated-box {
-  margin-top: 8px;
-  padding: 14px;
-  border-radius: 14px;
-  background: rgba(255, 217, 138, 0.08);
+  margin-top: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 217, 138, 0.07);
   border: 1px solid var(--border);
 }
 .res-title {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--gold);
-  margin-bottom: 8px;
+  margin-bottom: 12px;
+  text-align: center;
 }
-.res-url-input {
+.poster-card-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 217, 138, 0.16);
+}
+.poster-preview-frame {
+  width: min(100%, 272px);
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 217, 138, 0.42);
+  background: rgba(10, 4, 8, 0.6);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.46), 0 0 22px rgba(255, 217, 138, 0.12);
+}
+.poster-preview-img {
+  display: block;
   width: 100%;
-  padding: 9px 11px;
-  border-radius: 9px;
-  border: 1px solid var(--border-soft);
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--cream);
-  font-size: 12px;
-  font-family: Consolas, monospace;
-  margin-bottom: 10px;
+  height: 100%;
+  object-fit: cover;
+  -webkit-touch-callout: default;
+}
+.poster-tip {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.45;
+}
+.poster-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+}
+.poster-actions button {
+  padding: 10px 10px;
+  font-size: 12.5px;
+  border-radius: 10px;
+  white-space: nowrap;
 }
 .res-actions {
   display: grid;
@@ -1489,6 +1523,38 @@ body:not(.magic-active) #top-controls {
   padding: 9px 10px;
   font-size: 12.5px;
   border-radius: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.res-url-details {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(255, 217, 138, 0.16);
+}
+.res-url-toggle {
+  font-size: 11.5px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.res-url-toggle::-webkit-details-marker {
+  display: none;
+}
+.res-url-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--cream);
+  font-size: 11.5px;
+  font-family: Consolas, monospace;
+  margin-top: 8px;
 }
 
 /* 付费解锁弹窗 */
@@ -2445,7 +2511,12 @@ body:not(.magic-active) #top-controls {
     padding: 20px 15px;
   }
   .res-actions {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+  .res-actions button {
+    font-size: 12px;
+    padding: 9px 6px;
   }
   .vintage-card {
     padding: 22px 18px 20px;

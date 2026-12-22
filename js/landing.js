@@ -30,6 +30,12 @@ import {
   sendEnvelopeEmail,
   buildGmailUrl,
 } from '../src/services/emailService.js';
+import {
+  buildInviteMessage,
+  buildPosterCaption,
+  buildInviteSubject,
+} from '../src/services/inviteCopy.js';
+import { generateLetterPoster } from '../src/services/letterPoster.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,6 +52,10 @@ export class LandingStudio {
     this.currencyUserTouched = false;
     this.lastGeneratedUrl = '';
     this.lastPayload = null;
+    this.lastPoster = null;
+    this.posterSeq = 0;
+    this.posterDebounceTimer = null;
+    this.inviteBtnResetTimer = null;
     this.pollTimer = null;
 
     this.bindEvents();
@@ -134,9 +144,9 @@ export class LandingStudio {
         const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
         history.replaceState(null, '', cleanUrl);
         this.callbacks.onToast?.(t('codeSuccess', getLang()), 3600);
-        // 若跳回时已恢复草稿文案，直接自动生成专属链接！
+        // 若跳回时已恢复草稿文案，直接自动生成专属链接与信件图片！
         const draft = this.readFormData();
-        if (draft.to && draft.from && draft.msg) {
+        if (draft.msg) {
           await this.generateShareLink();
         }
       }
@@ -430,8 +440,23 @@ export class LandingStudio {
     this.renderPricingCard(lang);
 
     setTxt('res-title', 'resultTitle');
-    setTxt('btn-copy-link', 'copyLinkBtn');
-    setTxt('btn-share-wa', 'shareWhatsApp');
+    setTxt('btn-share-poster', 'sharePosterBtn');
+    setTxt('btn-save-poster', 'savePosterBtn');
+    setTxt('poster-tip', 'posterTip');
+    setTxt('res-url-toggle', 'rawUrlToggle');
+
+    // 中英文自适应 2×2 分享按钮文案：
+    // EN 默认：左上 Copy Card Link | 右上 Share on WhatsApp | 左下 Copy Invite Text | 右下 Preview My Card
+    // ZH 中文：左上 💬 分享到微信  | 右上 📋 复制贺卡链接   | 左下 复制邀请文案      | 右下 💌 预览我的贺卡
+    const primaryBtn = document.getElementById('btn-copy-link');
+    const secondaryBtn = document.getElementById('btn-share-wa');
+    if (lang === 'zh') {
+      if (primaryBtn) primaryBtn.textContent = t('shareWeChatPrimary', lang);
+      if (secondaryBtn) secondaryBtn.textContent = t('copyLinkBtn', lang);
+    } else {
+      if (primaryBtn) primaryBtn.textContent = t('copyLinkBtn', lang);
+      if (secondaryBtn) secondaryBtn.textContent = t('shareWhatsApp', lang);
+    }
     setTxt('btn-share-wx', 'shareWeChat');
     setTxt('btn-preview-mine', 'previewMineBtn');
 
@@ -443,6 +468,9 @@ export class LandingStudio {
 
     this.updateMsgCounter();
     this.syncUnlockButtons();
+    if (this.lastGeneratedUrl && this.resultBox && !this.resultBox.hidden) {
+      this.schedulePosterRender();
+    }
   }
 
   syncUnlockButtons() {
@@ -572,23 +600,74 @@ export class LandingStudio {
     };
   }
 
-  /** 若已解锁且已生成过链接，任意文案/照片/特效/音乐改动均自动静默刷新链接，杜绝旧链接 */
+  /** 若已解锁且已生成过链接，任意文案/照片/特效/音乐/主题改动均自动静默刷新链接与信件图 */
   async refreshGeneratedLinkIfShown() {
     if (!this.unlocked || !this.resultBox || this.resultBox.hidden) return;
     const data = this.readFormData();
-    if (!data.to || !data.from || !data.msg) return;
+    if (!data.msg) return;
     const encoded = await encodeCardPayload(data);
     const base = `${location.origin}${location.pathname.replace(/index\.html$/, '')}`;
     this.lastGeneratedUrl = `${base}?card=${encoded}`;
     this.lastPayload = data;
     const urlInput = document.getElementById('generated-url');
     if (urlInput) urlInput.value = this.lastGeneratedUrl;
+    this.schedulePosterRender();
+  }
+
+  /** 获取当前分享渠道应使用的语言（优先界面语言，若界面是中/英则与按钮语种一致） */
+  getShareLang() {
+    const uiLang = getLang();
+    if (uiLang === 'zh' || uiLang === 'en' || uiLang === 'fr' || uiLang === 'es') return uiLang;
+    return this.lastPayload?.lang || 'en';
+  }
+
+  /** 生成当前专属 1080×1440 高清复古火漆信件图片并同步到预览区 */
+  schedulePosterRender() {
+    clearTimeout(this.posterDebounceTimer);
+    this.posterDebounceTimer = setTimeout(() => {
+      this.renderLetterPoster();
+    }, 80);
+  }
+
+  async renderLetterPoster() {
+    if (!this.lastGeneratedUrl || !this.lastPayload) return null;
+    const seq = ++this.posterSeq;
+    try {
+      const poster = await generateLetterPoster({
+        url: this.lastGeneratedUrl,
+        to: this.lastPayload.to,
+        from: this.lastPayload.from,
+        postmark: this.lastPayload.postmark,
+        theme: this.lastPayload.theme,
+        lang: this.getShareLang(),
+      });
+      if (seq !== this.posterSeq) return null;
+      this.lastPoster = poster;
+      const img = document.getElementById('poster-preview-img');
+      if (img && poster?.dataUrl) {
+        img.src = poster.dataUrl;
+      }
+      return poster;
+    } catch (err) {
+      console.error('[letterPoster] Failed to render poster:', err);
+      return null;
+    }
+  }
+
+  downloadPosterFile(poster) {
+    if (!poster?.dataUrl) return;
+    const a = document.createElement('a');
+    a.href = poster.dataUrl;
+    a.download = 'christmas-letter.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   async generateShareLink() {
     const data = this.readFormData();
     const uiLang = getLang();
-    if (!data.to || !data.from || !data.msg) {
+    if (!data.msg) {
       this.callbacks.onToast?.(t('formRequired', uiLang), 2600);
       return;
     }
@@ -606,6 +685,8 @@ export class LandingStudio {
       this.resultBox.hidden = false;
       this.resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+
+    await this.renderLetterPoster();
 
     if (data.hasLocalOnly && !isCloudinaryConfigured()) {
       this.callbacks.onToast?.(t('photoLocalOnlyWarn', uiLang), 4500);
@@ -709,13 +790,14 @@ export class LandingStudio {
       });
     });
 
-    // 4 套完整冬日场景实时联动背后 3D 圣诞树
+    // 4 套完整冬日场景实时联动背后 3D 圣诞树与信件图片主题配色
     document.querySelectorAll('.ld-theme-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const themeId = resolveThemeId(btn.dataset.theme);
         document.querySelectorAll('.ld-theme-btn').forEach((b) => b.classList.toggle('active', b === btn));
         document.body.dataset.theme = themeId;
         this.callbacks.onThemePreview?.(themeId);
+        this.refreshGeneratedLinkIfShown();
       });
     });
 
@@ -780,10 +862,10 @@ export class LandingStudio {
       });
     });
 
-    // 解锁并生成专属链接
+    // 解锁并生成专属链接与高清火漆信件图片
     document.getElementById('btn-generate-card')?.addEventListener('click', async () => {
       const data = this.readFormData();
-      if (!data.to || !data.from || !data.msg) {
+      if (!data.msg) {
         this.callbacks.onToast?.(t('formRequired', getLang()), 2600);
         return;
       }
@@ -826,29 +908,113 @@ export class LandingStudio {
       }
     });
 
-    // 复制链接 / WhatsApp / 邀请文案 / 预览我的贺卡（每次读取最新单一数据源确保同步！）
-    document.getElementById('btn-copy-link')?.addEventListener('click', () => {
-      if (!this.lastGeneratedUrl) return;
-      this.copyText(this.lastGeneratedUrl, t('copiedToast', getLang()));
+    // ── 高清复古火漆信件图片分享 & 保存 ───────────────────────────
+    document.getElementById('btn-share-poster')?.addEventListener('click', async () => {
+      if (!this.lastGeneratedUrl || !this.lastPayload) return;
+      const uiLang = getLang();
+      const shareLang = this.getShareLang();
+      const poster = this.lastPoster || (await this.renderLetterPoster());
+      if (!poster) return;
+
+      const warmCaption = buildPosterCaption({
+        lang: shareLang,
+        to: this.lastPayload.to,
+        from: this.lastPayload.from,
+      });
+      const fullInvite = buildInviteMessage({
+        lang: shareLang,
+        to: this.lastPayload.to,
+        from: this.lastPayload.from,
+        url: this.lastGeneratedUrl,
+      });
+
+      // 优先在支持原生文件分享的手机浏览器（iOS Safari / Android Chrome）中一步连图带话发送
+      if (poster.blob && typeof File !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          const posterFile = new File([poster.blob], 'christmas-letter.png', { type: 'image/png' });
+          if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [posterFile] })) {
+            await navigator.share({
+              files: [posterFile],
+              title: buildInviteSubject({ lang: shareLang, to: this.lastPayload.to, from: this.lastPayload.from }),
+              text: warmCaption,
+            });
+            return;
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+
+      // 桌面端或不支持传图的内置浏览器：优雅降级为「自动下载高清信件图片 + 同步复制暖心文案」
+      this.downloadPosterFile(poster);
+      await this.copyText(fullInvite, t('posterSavedSharedToast', uiLang));
     });
 
+    document.getElementById('btn-save-poster')?.addEventListener('click', async () => {
+      if (!this.lastGeneratedUrl || !this.lastPayload) return;
+      const poster = this.lastPoster || (await this.renderLetterPoster());
+      if (!poster) return;
+      this.downloadPosterFile(poster);
+      this.callbacks.onToast?.(t('posterSavedOnlyToast', getLang()), 2600);
+    });
+
+    // ── 2×2 中英文自适应分享按钮 ─────────────────────────────────
+    // 左上高亮主按钮：EN = Copy Card Link（纯链接）；ZH = 💬 分享到微信（复制中文暖心文案+链接 + 友好气泡引导）
+    document.getElementById('btn-copy-link')?.addEventListener('click', () => {
+      if (!this.lastGeneratedUrl || !this.lastPayload) return;
+      const uiLang = getLang();
+      if (uiLang === 'zh') {
+        const text = buildInviteMessage({
+          lang: 'zh',
+          to: this.lastPayload.to,
+          from: this.lastPayload.from,
+          url: this.lastGeneratedUrl,
+        });
+        this.copyText(text, t('wechatGuideToast', 'zh'));
+      } else {
+        this.copyText(this.lastGeneratedUrl, t('copiedToast', uiLang));
+      }
+    });
+
+    // 右上按钮：EN = Share on WhatsApp（暖心英文文案+链接）；ZH = 📋 复制贺卡链接（纯链接）
     document.getElementById('btn-share-wa')?.addEventListener('click', () => {
       if (!this.lastGeneratedUrl || !this.lastPayload) return;
-      const fn = t('waShareTemplate', this.lastPayload.lang);
-      const text = typeof fn === 'function' ? fn(this.lastPayload.to, this.lastGeneratedUrl) : this.lastGeneratedUrl;
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      const uiLang = getLang();
+      if (uiLang === 'zh') {
+        this.copyText(this.lastGeneratedUrl, t('copiedToast', 'zh'));
+      } else {
+        const text = buildInviteMessage({
+          lang: this.getShareLang(),
+          to: this.lastPayload.to,
+          from: this.lastPayload.from,
+          url: this.lastGeneratedUrl,
+        });
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      }
     });
 
-    document.getElementById('btn-share-wx')?.addEventListener('click', () => {
+    // 左下按钮：Copy Invite Text / 复制邀请文案（按钮临时变为 Copied! ✓ / 已复制 ✓，2 秒后恢复）
+    const inviteBtn = document.getElementById('btn-share-wx');
+    inviteBtn?.addEventListener('click', async () => {
       if (!this.lastGeneratedUrl || !this.lastPayload) return;
-      const fn = t('wechatShareTemplate', this.lastPayload.lang);
-      const text = typeof fn === 'function' ? fn(this.lastPayload.to, this.lastGeneratedUrl) : this.lastGeneratedUrl;
-      this.copyText(text, t('wechatCopiedToast', getLang()));
+      const uiLang = getLang();
+      const text = buildInviteMessage({
+        lang: this.getShareLang(),
+        to: this.lastPayload.to,
+        from: this.lastPayload.from,
+        url: this.lastGeneratedUrl,
+      });
+      await this.copyText(text, t('wechatCopiedToast', uiLang));
+      inviteBtn.textContent = t('copiedBtnTemp', uiLang);
+      clearTimeout(this.inviteBtnResetTimer);
+      this.inviteBtnResetTimer = setTimeout(() => {
+        inviteBtn.textContent = t('shareWeChat', getLang());
+      }, 2000);
     });
 
     document.getElementById('btn-preview-mine')?.addEventListener('click', () => {
       const latest = this.readFormData();
-      this.callbacks.onPreviewCard?.(latest.to ? latest : this.lastPayload);
+      this.callbacks.onPreviewCard?.(latest.msg ? latest : this.lastPayload);
     });
 
     // Module 6：Email 直接发送信封（支持 EmailJS/API 直发 + 一键系统邮箱 + Gmail 网页版）

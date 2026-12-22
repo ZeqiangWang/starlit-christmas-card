@@ -4,7 +4,7 @@
  * - 若尚未配置后端发信 → 零配置提供「直接唤起系统邮箱 (mailto:)」与「Gmail 网页版一键发信」两种顺畅发送方式
  */
 import { COMMERCE_CONFIG } from '../config/commerce.js';
-import { t } from '../../js/i18n.js';
+import { buildInviteMessage, buildInviteSubject } from './inviteCopy.js';
 
 export function isDirectEmailConfigured() {
   if (COMMERCE_CONFIG.EMAIL_API_ENDPOINT?.trim()) return true;
@@ -20,17 +20,8 @@ export function isValidEmail(email) {
 }
 
 export function composeEmailContent({ toName, fromName, message, cardUrl, lang = 'en' }) {
-  const subjFn = t('emailSubjectTpl', lang);
-  const bodyFn = t('emailBodyTpl', lang);
-  const subject =
-    typeof subjFn === 'function'
-      ? subjFn(toName || '', fromName || '')
-      : `✨ You've received a wax-sealed Christmas card from ${fromName || 'a friend'}`;
-  const excerpt = String(message || '').trim().slice(0, 140);
-  const body =
-    typeof bodyFn === 'function'
-      ? bodyFn(toName || '', fromName || '', excerpt, cardUrl)
-      : `Hi ${toName},\n\nYou received a wax-sealed interactive Christmas card:\n${cardUrl}\n\n— ${fromName}`;
+  const subject = buildInviteSubject({ lang, to: toName, from: fromName });
+  const body = buildInviteMessage({ lang, to: toName, from: fromName, url: cardUrl });
   return { subject, body };
 }
 
