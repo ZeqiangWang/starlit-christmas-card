@@ -45,9 +45,14 @@ export class Starlit3DController {
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.pointerDown = { x: 0, y: 0, t: 0 };
-    this.nextMemoryFwAt = 0;
     this.themeId = 'classicRed';
     this.pendingPhotos = null;
+
+    // 防跳动巡航与微弱视差状态（15% 中心死区 + 最大 ±10° 限幅 + 重阻尼，手离画面平稳保持不回弹）
+    this.autoYaw = 0;
+    this.parallaxYaw = 0;
+    this.parallaxPitch = 0;
+    this.lastPhotoTriggerAt = 0;
 
     this.fps = 60;
     this.fpsFrames = 0;
@@ -177,6 +182,13 @@ export class Starlit3DController {
     await this.photoWall?.setPhotos(list, false);
   }
 
+  /** 进入互动页初始化：强制默认展示「圣诞树（TREE）」，无任何爱心动画或残留粒子 */
+  resetToTree() {
+    STATE.mode = 'TREE';
+    STATE.heartPulse = 0;
+    this.fireworks?.clearAll();
+  }
+
   setMode(nextMode, opts = {}) {
     const prev = STATE.mode;
     const changed = prev !== nextMode;
@@ -191,54 +203,66 @@ export class Starlit3DController {
             : ((Math.max(0, STATE.photoIndex) % total) + total) % total;
         STATE.photoIndex = idx;
       }
-      if (opts.fireworks || changed) {
-        this.fireworks?.spawnHeartBurst();
+      // 仅在主动触发 ✌️ 或触屏切图时，在开头播放一次 0.9s 爱心开场动画
+      if (opts.heartIntro) {
+        this.fireworks?.spawnHeartIntro();
         STATE.heartPulse = 1.0;
       }
+    } else {
+      // 切换到 TREE 或 GALAXY 时严格禁止爱心动画，并立即清理任何残留粒子
+      STATE.heartPulse = 0;
+      this.fireworks?.clearAll();
     }
+
     if (changed || opts.forceNotify) {
       this.callbacks.onModeChange?.(nextMode);
     }
   }
 
-  focusPhoto(index, slideDir = 0) {
+  focusPhoto(index, slideDir = 0, { heartIntro = true } = {}) {
     const total = this.photoWall?.items.length || 0;
     if (!total) return;
     const safe = ((index % total) + total) % total;
     STATE.photoIndex = safe;
     if (slideDir !== 0) this.photoWall.triggerSlide(slideDir);
-    this.fireworks?.spawnPhotoSparkle();
+    if (heartIntro) {
+      this.fireworks?.spawnHeartIntro();
+      STATE.heartPulse = 1.0;
+    }
     if (STATE.mode !== 'MEMORIES') {
-      this.setMode('MEMORIES', { index: safe, fireworks: true });
+      this.setMode('MEMORIES', { index: safe, heartIntro: false });
     }
   }
 
-  stepPhoto(dir) {
+  stepPhoto(dir = 1, { heartIntro = true, enforceCooldown = false } = {}) {
     const total = this.photoWall?.items.length || 0;
-    if (!total) return;
+    if (!total) return false;
+    const now = performance.now();
+    if (enforceCooldown && now - this.lastPhotoTriggerAt < 1800) return false;
+    this.lastPhotoTriggerAt = now;
     const base = STATE.mode === 'MEMORIES' ? STATE.photoIndex : -1;
-    this.focusPhoto(base + dir, dir);
+    this.focusPhoto(base + dir, dir, { heartIntro });
+    return true;
   }
 
   handleGestureAction(action) {
     if (!this.active) return;
-    if (action === 'FIST') {
-      this.setMode('GALAXY');
-    } else if (action === 'OPEN') {
+    if (action === 'OPEN') {
+      // ✋ 张开手掌 → 圣诞树（柔和收回放大照片，不触发爱心动画）
       this.setMode('TREE');
-    } else if (action === 'HEART') {
-      this.setMode('MEMORIES', { index: 0, fireworks: true });
-    } else if (action === 'VICTORY' || action === 'SWIPE_LEFT') {
-      this.stepPhoto(1);
-    } else if (action === 'SWIPE_RIGHT') {
-      this.stepPhoto(-1);
+    } else if (action === 'FIST') {
+      // ✊ 握紧拳头 → 星河（不触发爱心动画）
+      this.setMode('GALAXY');
+    } else if (action === 'VICTORY') {
+      // ✌️ 比耶 → 0.9s 爱心开场动画 + 聚焦/切换下一张回忆照片（1.8s 冷却保护）
+      this.stepPhoto(1, { heartIntro: true, enforceCooldown: true });
     }
   }
 
   cycleMode() {
     if (STATE.mode === 'TREE') this.setMode('GALAXY');
     else if (STATE.mode === 'GALAXY') {
-      if (this.photoWall?.items.length) this.setMode('MEMORIES', { index: 0, fireworks: true });
+      if (this.photoWall?.items.length) this.stepPhoto(1, { heartIntro: true, enforceCooldown: false });
       else this.setMode('TREE');
     } else {
       this.setMode('TREE');
@@ -310,34 +334,40 @@ export class Starlit3DController {
         this.fpsAccum = 0;
       }
 
-      if (STATE.mode === 'GALAXY' && STATE.hand.detected && !STATE.userDragging) {
-        const tx = STATE.hand.y * Math.PI * 0.2;
-        const ty = STATE.hand.x * Math.PI * 0.65;
-        STATE.rotation.x += (tx - STATE.rotation.x) * (1 - Math.exp(-2.6 * dt));
-        STATE.rotation.y += (ty - STATE.rotation.y) * (1 - Math.exp(-2.6 * dt));
-      } else if (STATE.mode === 'MEMORIES' && !STATE.userDragging) {
-        STATE.rotation.y += 0.04 * dt;
-        STATE.rotation.x *= 1 - Math.min(1, 3.0 * dt);
-      } else if (!STATE.userDragging) {
-        STATE.rotation.y += (STATE.mode === 'TREE' ? 0.22 : 0.14) * dt;
-        STATE.rotation.x *= 1 - Math.min(1, 2.2 * dt);
+      // 柔和缓慢自动巡航 + 可选极微弱手部视差（15% 中心死区 + 最大 ±10° 限制 + 重阻尼速度上限）
+      // 手部移出画面时严格保持当前镜头角度平稳过渡，绝不瞬间回弹跳动！
+      if (!STATE.userDragging) {
+        const cruiseSpeed = STATE.mode === 'TREE' ? 0.16 : STATE.mode === 'GALAXY' ? 0.11 : 0.03;
+        this.autoYaw += cruiseSpeed * dt;
+
+        if (STATE.hand.detected && STATE.mode !== 'MEMORIES') {
+          const deadzone = 0.15;
+          const applyDZ = (v) => {
+            const a = Math.abs(v);
+            if (a <= deadzone) return 0;
+            return Math.sign(v) * ((a - deadzone) / (1 - deadzone));
+          };
+          const maxRad = THREE.MathUtils.degToRad(10); // 严格限幅 ±10°
+          const targetYaw = THREE.MathUtils.clamp(applyDZ(STATE.hand.x) * maxRad, -maxRad, maxRad);
+          const targetPitch = THREE.MathUtils.clamp(applyDZ(STATE.hand.y) * maxRad * 0.65, -maxRad, maxRad);
+          const damp = 1 - Math.exp(-1.5 * dt);
+          const maxStep = 0.22 * dt; // 重阻尼角速度上限
+          const dYaw = THREE.MathUtils.clamp((targetYaw - this.parallaxYaw) * damp, -maxStep, maxStep);
+          const dPitch = THREE.MathUtils.clamp((targetPitch - this.parallaxPitch) * damp, -maxStep, maxStep);
+          this.parallaxYaw += dYaw;
+          this.parallaxPitch += dPitch;
+        }
+        // 手丢失时保留当前 parallaxYaw / parallaxPitch 不做瞬间归零回弹
       }
 
+      STATE.rotation.y = this.autoYaw + this.parallaxYaw;
+      STATE.rotation.x = this.parallaxPitch;
       this.mainGroup.rotation.x = STATE.rotation.x;
       this.mainGroup.rotation.y = STATE.rotation.y;
 
       this.controls.update();
       this.treeScene.update(dt, elapsed, STATE, this.camera);
       this.photoWall.update(dt, STATE.mode, STATE.photoIndex, this.camera, elapsed);
-
-      if (STATE.mode === 'MEMORIES' && elapsed >= this.nextMemoryFwAt) {
-        this.fireworks.spawnWillow(
-          window.innerWidth * (0.2 + Math.random() * 0.6),
-          window.innerHeight * (0.14 + Math.random() * 0.16),
-          IS_MOBILE ? 24 : 34
-        );
-        this.nextMemoryFwAt = elapsed + 5.2 + Math.random() * 2.2;
-      }
 
       this.fireworks.updateAndDraw(dt);
       if (this.composer) this.composer.render();

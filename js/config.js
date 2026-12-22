@@ -264,11 +264,8 @@ export const STATE = {
 };
 
 export const GESTURE_LABELS = {
-  NONE: '伸出手掌试试',
-  OPEN: '🖐 张开手掌 · 回到星光圣诞树（天空之城）',
-  FIST: '✊ 握拳 · 幻化星光银河系（卡农）',
-  HEART: '💗 比心 · 烟花与记忆照片（瞬间的永恒）',
-  VICTORY: '✌️ 两指张开 · 逐张翻看回忆照片',
-  SWIPE_LEFT: '👋 手掌左滑 · 切换下一张照片',
-  SWIPE_RIGHT: '👋 手掌右滑 · 返回上一张照片',
+  NEUTRAL: '保持当前界面',
+  OPEN: '✋ 张开手掌 · 圣诞树',
+  FIST: '✊ 握紧拳头 · 星河',
+  VICTORY: '✌️ 比耶 · 切换回忆照片',
 };

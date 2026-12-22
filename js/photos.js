@@ -375,11 +375,12 @@ export class PhotoWall {
         targetHalo = 0.26;
       }
 
-      const speed = mode === 'MEMORIES' ? 6.0 : 2.8;
+      // 1.5s ~ 2.0s 丝滑照片放大与收回缓动过渡
+      const speed = mode === 'MEMORIES' ? 2.8 : 2.1;
       it.mesh.position.lerp(target, 1 - Math.exp(-speed * dt));
-      it.mesh.scale.lerp(_tmpScale.setScalar(s), 1 - Math.exp(-5.2 * dt));
+      it.mesh.scale.lerp(_tmpScale.setScalar(s), 1 - Math.exp(-2.5 * dt));
       if (it.haloMat) {
-        it.haloMat.opacity += (targetHalo - it.haloMat.opacity) * (1 - Math.exp(-5.5 * dt));
+        it.haloMat.opacity += (targetHalo - it.haloMat.opacity) * (1 - Math.exp(-2.6 * dt));
       }
     });
   }

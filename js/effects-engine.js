@@ -91,6 +91,10 @@ export class EffectsEngine {
     this.focusedPhotoIdx = -1;
     this.focusAmount = 0; // 慢速渐进 0..1
 
+    // 2D 照片切图专属轻盈爱心开场动画（持续 0.9s，仅 ✌️ / 触屏切图开头触发，其余状态严格为 0）
+    this.heartIntro = 0;
+    this.lastPhotoTriggerAt = 0;
+
     // 星河树渐进变形状态（0 = 圣诞树，1 = 银河漩涡）
     this.targetGalaxy = 0;
     this.galaxyMorph = 0;
@@ -206,8 +210,24 @@ export class EffectsEngine {
   }
 
   setHandInput(x, y) {
-    this.targetParallaxX = Math.max(-1, Math.min(1, x));
-    this.targetParallaxY = Math.max(-1, Math.min(1, y));
+    // 15% 中心死区 + 微幅限幅，避免画面剧烈跳动
+    const dz = 0.15;
+    const apply = (v) => {
+      const c = Math.max(-1, Math.min(1, v));
+      const a = Math.abs(c);
+      if (a <= dz) return 0;
+      return Math.sign(c) * ((a - dz) / (1 - dz)) * 0.45;
+    };
+    this.targetParallaxX = apply(x);
+    this.targetParallaxY = apply(y);
+  }
+
+  triggerHeartIntro() {
+    this.heartIntro = 1.0;
+  }
+
+  clearHeartIntro() {
+    this.heartIntro = 0;
   }
 
   /** 单特效互斥慢速渐进切换（先 0.8s 淡出收缩 → 回收对象池 → 再 1.0s 渐显展开） */
@@ -341,49 +361,35 @@ export class EffectsEngine {
     }
   }
 
-  /** 手势/点击统一交互入口（慢速渐进反馈） */
+  /** 精简 3 手势统一交互入口（严格状态保持 + 1.8s 冷却 + 仅 ✌️ 切图开头播放 0.9s 爱心开场） */
   handleGestureAction(action) {
-    if (action === 'FIST') {
-      if (this.activeEffect === 'starlight') {
-        this.targetGalaxy = 1;
-      } else if (this.focusedPhotoIdx >= 0) {
-        this.focusedPhotoIdx = -1;
-      }
-    } else if (action === 'OPEN') {
-      if (this.activeEffect === 'starlight') {
-        this.targetGalaxy = 0;
-        this.focusedPhotoIdx = -1;
-      } else if (this.activeEffect === 'fireworks') {
-        const x = this.w * (0.5 + this.parallaxX * 0.35);
-        const y = this.h * (0.24 + (this.parallaxY + 1) * 0.15);
-        this.launchSlowFirework(x, y);
-      } else if (this.activeEffect === 'lanterns') {
-        this.releaseWishLantern(this.w * (0.5 + this.parallaxX * 0.3), this.h * 0.78);
-      } else if (this.focusedPhotoIdx >= 0) {
-        this.focusedPhotoIdx = -1;
-      }
-    } else if (action === 'HEART' || action === 'VICTORY') {
+    if (action === 'OPEN') {
+      // ✋ 圣诞树 / 收回特写照片（无爱心动画）
+      this.clearHeartIntro();
+      this.targetGalaxy = 0;
+      this.focusedPhotoIdx = -1;
+    } else if (action === 'FIST') {
+      // ✊ 星河（无爱心动画）
+      this.clearHeartIntro();
+      this.targetGalaxy = 1;
+      this.focusedPhotoIdx = -1;
+    } else if (action === 'VICTORY') {
+      // ✌️ 爱心开场 + 聚焦/切换下一张回忆照片（1.8s 冷却保护）
+      const now = performance.now();
+      if (now - this.lastPhotoTriggerAt < 1800) return;
+      this.lastPhotoTriggerAt = now;
       if (this.photos.length) {
+        this.triggerHeartIntro();
         this.focusedPhotoIdx = (this.focusedPhotoIdx + 1) % this.photos.length;
-      } else if (this.activeEffect === 'fireworks') {
-        this.launchSlowFirework(this.w * 0.5, this.h * 0.32);
-      }
-    } else if (action === 'SWIPE_LEFT') {
-      if (this.photos.length) {
-        this.focusedPhotoIdx = (this.focusedPhotoIdx + 1 + this.photos.length) % this.photos.length;
-      }
-    } else if (action === 'SWIPE_RIGHT') {
-      if (this.photos.length) {
-        const base = this.focusedPhotoIdx < 0 ? 0 : this.focusedPhotoIdx;
-        this.focusedPhotoIdx = (base - 1 + this.photos.length) % this.photos.length;
       }
     }
   }
 
-  /** 屏幕轻触交互：点中照片温柔放大/归位，或触发对应特效微交互 */
+  /** 屏幕轻触交互：点中照片温柔播放爱心开场并放大，或平滑切换状态 */
   handleTap(clientX, clientY) {
-    // 1. 优先检测是否点中聚焦态背景（点击空白归位）或某张漂浮拍立得照片
+    // 1. 聚焦态点击空白柔和归位（无爱心动画）
     if (this.focusedPhotoIdx >= 0) {
+      this.clearHeartIntro();
       this.focusedPhotoIdx = -1;
       return 'unfocus';
     }
@@ -395,6 +401,7 @@ export class EffectsEngine {
           Math.abs(clientX - ph.screenX) <= ph.screenW * 0.55 &&
           Math.abs(clientY - ph.screenY) <= ph.screenH * 0.55
         ) {
+          this.triggerHeartIntro();
           this.focusedPhotoIdx = i;
           return 'focus';
         }
@@ -411,10 +418,12 @@ export class EffectsEngine {
       return 'lantern';
     }
     if (this.activeEffect === 'starlight') {
+      this.clearHeartIntro();
       this.targetGalaxy = this.targetGalaxy > 0.5 ? 0 : 1;
       return 'morph';
     }
     if (this.activeEffect === 'timeCapsule' && this.photos.length) {
+      this.triggerHeartIntro();
       this.focusedPhotoIdx = 0;
       return 'focus';
     }
@@ -423,6 +432,7 @@ export class EffectsEngine {
 
   handleSwipe(dir) {
     if (!this.photos.length) return;
+    this.triggerHeartIntro();
     if (this.focusedPhotoIdx < 0) {
       this.focusedPhotoIdx = 0;
     } else {
@@ -542,17 +552,24 @@ export class EffectsEngine {
   }
 
   update(dt) {
-    // 1. 低频手势坐标平滑过渡到高频渲染（低阻尼指数插值）
-    const damp = Math.min(1, dt * 2.5);
+    // 1. 重阻尼微幅视差过渡（手部移出时保持平稳角度，绝不跳动回弹）
+    const damp = 1 - Math.exp(-1.5 * dt);
     this.parallaxX += (this.targetParallaxX - this.parallaxX) * damp;
     this.parallaxY += (this.targetParallaxY - this.parallaxY) * damp;
 
-    // 2. 照片聚焦特写慢速渐进（约 1.4s 柔和到位）
+    // 2. 照片聚焦特写慢速渐进（1.5s ~ 1.8s 丝滑到位）
     const targetFocus = this.focusedPhotoIdx >= 0 ? 1 : 0;
-    this.focusAmount += (targetFocus - this.focusAmount) * Math.min(1, dt * 2.6);
+    this.focusAmount += (targetFocus - this.focusAmount) * (1 - Math.exp(-2.1 * dt));
 
-    // 3. 星河树变形慢速渐进（约 1.6s）
-    this.galaxyMorph += (this.targetGalaxy - this.galaxyMorph) * Math.min(1, dt * 2.1);
+    // 3. 2D 爱心开场动画限定 0.9s 后自然消散；离开聚焦态立即归零
+    if (this.focusedPhotoIdx < 0) {
+      this.heartIntro = 0;
+    } else if (this.heartIntro > 0) {
+      this.heartIntro = Math.max(0, this.heartIntro - dt * 1.12);
+    }
+
+    // 4. 星河树变形慢速渐进（1.6s ~ 2.0s）
+    this.galaxyMorph += (this.targetGalaxy - this.galaxyMorph) * (1 - Math.exp(-1.75 * dt));
 
     // 4. 单特效互斥 1.8s 慢速切换过渡（0.8s 淡出收缩 → 1.0s 渐显展开）
     if (this.transPhase === 'fadeOut') {
@@ -681,6 +698,35 @@ export class EffectsEngine {
       this.renderFocusedPhoto(ctx, this.photos[this.focusedPhotoIdx], easeInOutCubic(this.focusAmount));
     }
 
+    // 3. 仅在 ✌️ / 触屏切图开头的 0.9s 内播放一次轻盈爱心开场粒子，其余时间完全不渲染
+    if (this.heartIntro > 0.01 && this.focusedPhotoIdx >= 0) {
+      this.renderHeartIntro(ctx, this.heartIntro);
+    }
+
+    ctx.restore();
+  }
+
+  /** 轻盈 0.9s 爱心开场凝聚绽放动效（仅切换照片开头出现一次） */
+  renderHeartIntro(ctx, progress) {
+    const cx = this.w * 0.5;
+    const cy = this.h * 0.46;
+    const expand = 1 - progress; // 0 -> 1
+    const fade = Math.sin(progress * Math.PI);
+    const scale = Math.min(this.w, this.h) * (0.008 + expand * 0.006);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const count = 42;
+    for (let i = 0; i < count; i++) {
+      const t = (i / count) * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(t), 3);
+      const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      const x = cx + hx * scale;
+      const y = cy + hy * scale;
+      const sz = (10 + (1 - expand) * 8) * (i % 3 === 0 ? 1.25 : 0.9);
+      ctx.globalAlpha = fade * 0.85 * this.sceneAlpha;
+      ctx.drawImage(this.sprites[i % 3 === 0 ? 'gold' : 'pink'], x - sz * 0.5, y - sz * 0.5, sz, sz);
+    }
     ctx.restore();
   }
 

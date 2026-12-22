@@ -949,19 +949,21 @@ export class ChristmasTreeScene {
     this.uniforms.uTime.value = elapsed;
 
     // TREE (morph=0, galaxy=0) ↔ GALAXY (galaxy=1) ↔ MEMORIES (morph=1, galaxy=0)
-    // 指数衰减插值：60Hz 与 120Hz 高刷屏变形丝滑度完全一致
+    // 慢速丝滑过渡（1.5s ~ 2.0s 平滑渐进，60Hz/120Hz 一致）
     const targetMorph = state.mode === 'MEMORIES' ? 1 : 0;
     const targetGalaxy = state.mode === 'GALAXY' ? 1 : 0;
-    this.uniforms.uMorph.value += (targetMorph - this.uniforms.uMorph.value) * (1 - Math.exp(-2.6 * dt));
-    this.uniforms.uGalaxy.value += (targetGalaxy - this.uniforms.uGalaxy.value) * (1 - Math.exp(-2.2 * dt));
+    this.uniforms.uMorph.value += (targetMorph - this.uniforms.uMorph.value) * (1 - Math.exp(-1.75 * dt));
+    this.uniforms.uGalaxy.value += (targetGalaxy - this.uniforms.uGalaxy.value) * (1 - Math.exp(-1.65 * dt));
 
     const k = Math.max(this.uniforms.uMorph.value, this.uniforms.uGalaxy.value);
     const g = this.uniforms.uGalaxy.value;
     const solid = Math.max(0, 1 - k);
 
-    // 柔和衰减比心脉冲
-    if (state.heartPulse > 0) {
-      state.heartPulse = Math.max(0, state.heartPulse - dt * 0.42);
+    // 爱心开场动画限定：仅在 MEMORIES 照片切图触发开头播放约 0.9s 后自然消散，其余状态强制归零禁止显示！
+    if (state.mode !== 'MEMORIES') {
+      state.heartPulse = 0;
+    } else if (state.heartPulse > 0) {
+      state.heartPulse = Math.max(0, state.heartPulse - dt * 1.12);
     }
     this.uniforms.uHeartPulse.value = state.heartPulse;
     this.uniforms.uAlpha.value = (state.mode === 'MEMORIES' ? 0.58 : 1.0) * (1 - 0.05 * this.uniforms.uMorph.value);
@@ -1031,12 +1033,12 @@ export class ChristmasTreeScene {
       this.starRig.flare.visible = vis;
     }
 
-    // 比心心形光晕绽放
+    // 爱心开场光晕（仅 MEMORIES 切换照片开头的 0.9s 内柔和绽放，其余状态严格隐藏）
     if (this.heartHalo) {
-      const hp = state.heartPulse;
-      this.heartHalo.visible = hp > 0.01;
-      this.heartHalo.material.opacity = hp * 0.85;
-      const hs = 14 + (1 - hp) * 14 + Math.sin(elapsed * 6) * 0.8;
+      const hp = state.mode === 'MEMORIES' ? state.heartPulse : 0;
+      this.heartHalo.visible = hp > 0.015;
+      this.heartHalo.material.opacity = hp * 0.72;
+      const hs = 12 + (1 - hp) * 10;
       this.heartHalo.scale.set(hs, hs, 1);
     }
 
@@ -1099,7 +1101,6 @@ export class ChristmasTreeScene {
         this.scene.remove(ws.sprite);
         ws.sprite.material.dispose();
         this.wishStars.splice(i, 1);
-        state.heartPulse = Math.max(state.heartPulse, 0.55);
         continue;
       }
       const ease = 1 - Math.pow(1 - ws.t, 3);

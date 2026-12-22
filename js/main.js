@@ -252,13 +252,24 @@ function wakeMinimalHud() {
   }, 3500);
 }
 
-function showBriefWhisper() {
+function showBriefWhisper(durationMs = 4000) {
   const el = document.getElementById('imm-whisper');
   if (!el) return;
-  el.textContent = t('immWhisper');
+  syncGestureHintChips();
   el.classList.add('show');
   clearTimeout(whisperTimer);
-  whisperTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  whisperTimer = setTimeout(() => el.classList.remove('show'), durationMs);
+}
+
+function syncGestureHintChips() {
+  const lang = getLang();
+  const setChip = (id, key) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t(key, lang);
+  };
+  setChip('wh-btn-tree', 'chipTree');
+  setChip('wh-btn-galaxy', 'chipGalaxy');
+  setChip('wh-btn-photo', 'chipPhoto');
 }
 
 function syncPopovers() {
@@ -295,6 +306,7 @@ function syncPopovers() {
 
   const ownBtn = document.getElementById('imm-btn-own');
   if (ownBtn) ownBtn.textContent = `+ ${t('makeOwnBtn', lang)}`;
+  syncGestureHintChips();
 
   document.querySelectorAll('.pop-fx-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.fx === activeEffect);
@@ -338,6 +350,14 @@ async function enterMagicExperience({ withCamera = true, cardData = null } = {})
   document.body.classList.add('magic-active');
   STATE.interactionEnabled = true;
 
+  // ★ 初始默认状态：强制停留在平稳的「圣诞树（TREE）」状态，无爱心动画！
+  starlit3d?.resetToTree();
+  if (engine2d) {
+    engine2d.clearHeartIntro();
+    engine2d.targetGalaxy = 0;
+    engine2d.focusedPhotoIdx = -1;
+  }
+
   // ★ 关键兼容：必须在点击事件同步调用栈最顶部发起 getUserMedia 与音频解锁，
   //   避免被 Three.js 初始化耗时截断导致 iOS Safari / Android Chrome 拦截摄像头或静音！
   const camPromise = withCamera ? gestures.start() : null;
@@ -349,7 +369,7 @@ async function enterMagicExperience({ withCamera = true, cardData = null } = {})
 
   resumeActiveEffect();
   syncPopovers();
-  showBriefWhisper();
+  showBriefWhisper(4000);
   wakeMinimalHud();
 
   if (camPromise) {
@@ -409,9 +429,37 @@ function bindMinimalHudEvents() {
     document.getElementById('imm-btn-cam')?.classList.toggle('active', ok);
     wakeMinimalHud();
   });
+  document.getElementById('imm-btn-hint')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showBriefWhisper(4000);
+    wakeMinimalHud();
+  });
   document.getElementById('imm-btn-own')?.addEventListener('click', (e) => {
     e.stopPropagation();
     returnToLanding();
+  });
+
+  // 底部极简 3 手势胶囊既做提示也做触屏快捷切换按钮（✋ 圣诞树 / ✊ 星河 / ✌️ 切换照片）
+  document.querySelectorAll('.wh-chip').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const act = btn.dataset.action;
+      if (act === 'OPEN') {
+        if (activeEffect === 'starlight') starlit3d.setMode('TREE');
+        else engine2d.handleGestureAction('OPEN');
+      } else if (act === 'FIST') {
+        if (activeEffect === 'starlight') starlit3d.setMode('GALAXY');
+        else engine2d.handleGestureAction('FIST');
+      } else if (act === 'VICTORY') {
+        if (activeEffect === 'starlight') starlit3d.stepPhoto(1, { heartIntro: true, enforceCooldown: false });
+        else {
+          engine2d.lastPhotoTriggerAt = 0;
+          engine2d.handleGestureAction('VICTORY');
+        }
+      }
+      showBriefWhisper(4000);
+      wakeMinimalHud();
+    });
   });
 
   // 4 套特效慢速互斥切换
@@ -586,6 +634,10 @@ async function init() {
     fps: activeEffect === 'starlight' ? starlit3d.fps : engine2d.fps,
     effect: activeEffect,
     mode3d: STATE.mode,
+    heartPulse: Number(STATE.heartPulse.toFixed(3)),
+    fireworksCount: starlit3d?.fireworks?.particles?.length || 0,
+    heartIntro2d: Number((engine2d?.heartIntro || 0).toFixed(3)),
+    focusedPhotoIdx: activeEffect === 'starlight' ? (STATE.mode === 'MEMORIES' ? STATE.photoIndex : -1) : engine2d.focusedPhotoIdx,
     photos: photosList.length,
     music: audioEngine.activeTrack,
     playing: audioEngine.playing,
@@ -623,6 +675,11 @@ async function init() {
     onStatus: (text, stage) => updateGestureStatusPill(text, stage),
     onToast: (msg, dur) => showToast(msg, dur),
     onDiag: () => {},
+    getCurrentMode: () => {
+      if (activeEffect === 'starlight') return STATE.mode;
+      if (engine2d.focusedPhotoIdx >= 0) return 'MEMORIES';
+      return engine2d.targetGalaxy > 0.5 ? 'GALAXY' : 'TREE';
+    },
     onCameraBlocked: () => {
       document.getElementById('imm-btn-cam')?.classList.remove('active');
       syncPopovers();

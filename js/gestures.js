@@ -149,12 +149,8 @@ export class GestureController {
 
     this.cand = null;
     this.candCount = 0;
-    this.heartFrames = 0;
-    this.heartCooldownUntil = 0;
-    this.victoryFrames = 0;
-    this.victoryNextAt = 0;
-    this.swipeTrack = [];
-    this.swipeCooldownUntil = 0;
+    this.candSince = 0;
+    this.victoryCooldownUntil = 0;
     this.lastStatusUpdate = 0;
 
     this.modelState = '未加载';
@@ -375,7 +371,9 @@ export class GestureController {
     STATE.cameraActive = false;
     STATE.hand.detected = false;
     STATE.hand.heartProgress = 0;
-    this.swipeTrack = [];
+    this.cand = null;
+    this.candCount = 0;
+    this.candSince = 0;
     this.filterX.reset();
     this.filterY.reset();
     this.handCursor?.classList.remove('visible');
@@ -434,67 +432,62 @@ export class GestureController {
     return ok;
   }
 
-  detectTwoHandHeart(h1, h2, aspect) {
-    const p1 = Math.max(dist(h1[0], h1[9], aspect), 1e-4);
-    const p2 = Math.max(dist(h2[0], h2[9], aspect), 1e-4);
-    const avgPalm = (p1 + p2) * 0.5;
-    const thumbGap = dist(h1[4], h2[4], aspect) / avgPalm;
-    const indexGap = dist(h1[8], h2[8], aspect) / avgPalm;
-    const indexAvgY = (h1[8].y + h2[8].y) * 0.5;
-    const thumbAvgY = (h1[4].y + h2[4].y) * 0.5;
-    return thumbGap < 0.90 && indexGap < 0.90 && indexAvgY < thumbAvgY + 0.12;
-  }
-
-  detectFingerHeart(lm, aspect) {
-    const palm = Math.max(dist(lm[0], lm[9], aspect), 1e-4);
-    const tiGap = dist(lm[4], lm[8], aspect) / palm;
-    const tipNearPip = dist(lm[4], lm[6], aspect) / palm;
-    const middleCurled = dist(lm[12], lm[0], aspect) < dist(lm[10], lm[0], aspect) * 1.18;
-    const ringCurled = dist(lm[16], lm[0], aspect) < dist(lm[14], lm[0], aspect) * 1.18;
-    const pinkyCurled = dist(lm[20], lm[0], aspect) < dist(lm[18], lm[0], aspect) * 1.18;
-    const raised = lm[8].y < lm[5].y + 0.08 || lm[4].y < lm[5].y + 0.08;
-    return (tiGap < 0.42 || tipNearPip < 0.42) && middleCurled && ringCurled && pinkyCurled && raised;
-  }
-
+  /**
+   * 精简高区分度 3 手势分类器（基于伸展手指数与指尖到掌心/手腕距离比值）：
+   * - OPEN    : 张开手掌（4 或 5 根手指伸展）→ 圣诞树（TREE）
+   * - FIST    : 握紧拳头（除拇指外 4 指弯曲收回）→ 星河（GALAXY）
+   * - VICTORY : 比耶 V 字（仅食指与中指伸展，无名指与小指弯曲，不限制拇指）→ 爱心开场 + 下一张照片
+   * - NEUTRAL : 其余中间动作，严格保持当前状态不变！
+   */
   classifySingleHand(lm, aspect) {
     const palm = Math.max(dist(lm[0], lm[9], aspect), 1e-4);
-    const indexExt = dist(lm[8], lm[0], aspect) > dist(lm[6], lm[0], aspect) * 1.12;
-    const middleExt = dist(lm[12], lm[0], aspect) > dist(lm[10], lm[0], aspect) * 1.12;
-    const ringExt = dist(lm[16], lm[0], aspect) > dist(lm[14], lm[0], aspect) * 1.12;
-    const pinkyExt = dist(lm[20], lm[0], aspect) > dist(lm[18], lm[0], aspect) * 1.12;
-    const extended = (indexExt ? 1 : 0) + (middleExt ? 1 : 0) + (ringExt ? 1 : 0) + (pinkyExt ? 1 : 0);
+    // 掌心参考点（手腕 0 与中指根 9 中点），配合手腕距离比值抗透视畸变
+    const palmCenter = { x: (lm[0].x + lm[9].x) * 0.5, y: (lm[0].y + lm[9].y) * 0.5 };
+
+    const isExtended = (tip, pip, mcp) => {
+      const tipWrist = dist(lm[tip], lm[0], aspect);
+      const pipWrist = dist(lm[pip], lm[0], aspect);
+      const tipCenter = dist(lm[tip], palmCenter, aspect);
+      const mcpCenter = dist(lm[mcp], palmCenter, aspect);
+      return tipWrist > pipWrist * 1.14 && tipCenter > Math.max(mcpCenter * 1.22, palm * 0.62);
+    };
+
+    const isCurled = (tip, pip) => {
+      const tipWrist = dist(lm[tip], lm[0], aspect);
+      const pipWrist = dist(lm[pip], lm[0], aspect);
+      const tipCenter = dist(lm[tip], palmCenter, aspect);
+      return tipWrist < pipWrist * 1.08 || tipCenter < palm * 0.72;
+    };
+
+    const indexExt = isExtended(8, 6, 5);
+    const middleExt = isExtended(12, 10, 9);
+    const ringExt = isExtended(16, 14, 13);
+    const pinkyExt = isExtended(20, 18, 17);
+    const thumbExt = dist(lm[4], lm[17], aspect) > dist(lm[3], lm[17], aspect) * 1.08 && dist(lm[4], lm[5], aspect) > palm * 0.36;
+
+    const nonThumbExt = (indexExt ? 1 : 0) + (middleExt ? 1 : 0) + (ringExt ? 1 : 0) + (pinkyExt ? 1 : 0);
+    const totalExt = nonThumbExt + (thumbExt ? 1 : 0);
+
+    const indexCurl = isCurled(8, 6);
+    const middleCurl = isCurled(12, 10);
+    const ringCurl = isCurled(16, 14);
+    const pinkyCurl = isCurled(20, 18);
 
     const vSpread = dist(lm[8], lm[12], aspect) / palm;
-    const twoFingerOpen = indexExt && middleExt && !ringExt && !pinkyExt && vSpread > 0.18;
-    const fingerHeart = this.detectFingerHeart(lm, aspect);
-    return { palm, extended, indexExt, middleExt, ringExt, pinkyExt, twoFingerOpen, vSpread, fingerHeart };
-  }
 
-  detectPalmSwipe(mirroredX, now) {
-    this.swipeTrack.push({ x: mirroredX, t: now });
-    while (this.swipeTrack.length && now - this.swipeTrack[0].t > 440) {
-      this.swipeTrack.shift();
+    let gesture = 'NEUTRAL';
+    if (nonThumbExt === 4 && totalExt >= 4) {
+      // ✋ Open Palm：4 或 5 根手指伸展
+      gesture = 'OPEN';
+    } else if (indexExt && middleExt && !ringExt && !pinkyExt && ringCurl && pinkyCurl && vSpread > 0.16) {
+      // ✌️ Peace / V-Sign：仅食指与中指伸展，无名指与小指弯曲，不限制拇指
+      gesture = 'VICTORY';
+    } else if (nonThumbExt === 0 && indexCurl && middleCurl && ringCurl && pinkyCurl) {
+      // ✊ Closed Fist：除拇指外 4 指全部弯曲收回
+      gesture = 'FIST';
     }
-    if (this.swipeTrack.length < 3) return { swipe: null, dx: 0 };
 
-    const oldest = this.swipeTrack[0];
-    const dt = now - oldest.t;
-    const dx = mirroredX - oldest.x;
-    if (dt < 80) return { swipe: null, dx };
-
-    if (now >= this.swipeCooldownUntil) {
-      if (dx < -0.18) {
-        this.swipeCooldownUntil = now + 720;
-        this.swipeTrack = [];
-        return { swipe: 'SWIPE_LEFT', dx };
-      }
-      if (dx > 0.18) {
-        this.swipeCooldownUntil = now + 720;
-        this.swipeTrack = [];
-        return { swipe: 'SWIPE_RIGHT', dx };
-      }
-    }
-    return { swipe: null, dx };
+    return { palm, extended: totalExt, nonThumbExt, gesture, vSpread };
   }
 
   clearSkeleton() {
@@ -601,22 +594,16 @@ export class GestureController {
       STATE.hand.handsCount = hands.length;
 
       if (!hands.length) {
+        // 无手势 / 手移出画面：严格保持当前场景状态不变，绝不回弹重置！
         STATE.hand.detected = false;
-        STATE.hand.gesture = 'NONE';
-        this.heartFrames = Math.max(0, this.heartFrames - 1);
-        this.victoryFrames = 0;
+        STATE.hand.gesture = 'NEUTRAL';
         this.cand = null;
         this.candCount = 0;
-        this.swipeTrack = [];
+        this.candSince = 0;
         this.filterX.reset();
         this.filterY.reset();
         this.handCursor?.classList.remove('visible');
-        STATE.hand.heartProgress = this.heartFrames / 4;
         this.drawSkeleton([], '');
-        if (now - this.lastStatusUpdate > 1200) {
-          this.lastStatusUpdate = now;
-          this.callbacks.onStatus(t('camRaiseHand'), 'ready');
-        }
         this.callbacks.onDiag(this.buildDiag());
         return;
       }
@@ -632,6 +619,7 @@ export class GestureController {
       STATE.hand.detected = true;
       STATE.hand.x = mirX;
       STATE.hand.y = mirY;
+      STATE.hand.gesture = info.gesture;
 
       // 柔和的手部微光跟随指示点（GPU translate3d，无重排）
       if (this.handCursor) {
@@ -641,102 +629,60 @@ export class GestureController {
         this.handCursor.classList.add('visible');
       }
 
-      const twoHeart = hands.length >= 2 && this.detectTwoHandHeart(hands[0], hands[1], aspect);
-      const isHeart = twoHeart || info.fingerHeart;
+      this.drawSkeleton(hands, info.gesture === 'VICTORY' ? 'VICTORY' : '');
 
-      // 1. 💗 比心（保持约 4 帧即触发烟花 + 记忆照片 + 瞬间的永恒）
-      if (isHeart) {
-        this.drawSkeleton(hands, 'HEART');
-        STATE.hand.gesture = 'HEART';
-        this.swipeTrack = [];
-        this.victoryFrames = 0;
-        this.heartFrames = Math.min(4, this.heartFrames + 1);
-        STATE.hand.heartProgress = this.heartFrames / 4;
-        this.callbacks.onStatus(t('camHeartCharge')(Math.round(STATE.hand.heartProgress * 100)), 'detected');
-        if (this.heartFrames >= 4 && now >= this.heartCooldownUntil && STATE.interactionEnabled) {
-          this.heartCooldownUntil = now + 1800;
-          this.heartFrames = 0;
-          STATE.hand.heartProgress = 0;
-          this.callbacks.onAction('HEART');
-        }
-        this.callbacks.onDiag(this.buildDiag('比心蓄力中'));
-        return;
-      }
-
-      this.heartFrames = Math.max(0, this.heartFrames - 1);
-      STATE.hand.heartProgress = this.heartFrames / 4;
-
-      // 2. ✌️ 两个手指张开（连续 3 帧稳定确认）：一张一张翻看回忆照片
-      if (info.twoFingerOpen) {
-        this.drawSkeleton(hands, 'VICTORY');
-        STATE.hand.gesture = 'VICTORY';
-        this.swipeTrack = [];
+      // 严格状态保持机制（Sticky State Machine）：
+      // 仅当连续 >= 350ms 且 >= 4 帧稳定识别为 OPEN / FIST / VICTORY 时才触发切换；
+      // 任何 NEUTRAL 中间态绝不触发、绝不回退！
+      if (info.gesture === 'NEUTRAL') {
         this.cand = null;
         this.candCount = 0;
-        this.victoryFrames++;
-        if (this.victoryFrames >= 3 && now >= this.victoryNextAt && STATE.interactionEnabled) {
-          this.victoryNextAt = now + 1350;
-          this.callbacks.onAction('VICTORY');
-        }
-        this.callbacks.onDiag(this.buildDiag(`vSpread=${info.vSpread.toFixed(2)}`));
-        return;
-      }
-      this.victoryFrames = 0;
-
-      // 3. 👋 手掌左滑 / 右滑
-      let swipeDx = 0;
-      if (info.extended >= 3) {
-        const sw = this.detectPalmSwipe(mirX, now);
-        swipeDx = sw.dx;
-        if (sw.swipe && STATE.interactionEnabled) {
-          this.drawSkeleton(hands, 'SWIPE');
-          STATE.hand.gesture = sw.swipe;
-          this.cand = null;
-          this.candCount = 0;
-          this.callbacks.onAction(sw.swipe);
-          this.callbacks.onDiag(this.buildDiag(`dx=${sw.dx.toFixed(2)}`));
-          return;
-        }
-      } else {
-        this.swipeTrack = [];
-      }
-
-      this.drawSkeleton(hands, '');
-
-      // 4. ✊ 握拳（银河系 + 卡农）vs 🖐 静止张手（回到圣诞树 + 天空之城）
-      let action = null;
-      if (info.extended <= 1) {
-        STATE.hand.gesture = 'FIST';
-        action = 'FIST';
-      } else if (info.extended >= 4 && Math.abs(swipeDx) < 0.08) {
-        STATE.hand.gesture = 'OPEN';
-        action = 'OPEN';
-      } else {
-        STATE.hand.gesture = 'NONE';
-      }
-
-      if (action && STATE.interactionEnabled && now >= this.actionLockUntil) {
-        if (action === this.cand) this.candCount++;
-        else {
-          this.cand = action;
+        this.candSince = 0;
+      } else if (STATE.interactionEnabled) {
+        if (info.gesture === this.cand) {
+          this.candCount++;
+        } else {
+          this.cand = info.gesture;
           this.candCount = 1;
+          this.candSince = now;
         }
-        // 连续 4~6 帧稳定确认 + 短暂状态锁定，大幅降低单帧抖动误触发
-        const need = action === 'OPEN' ? 6 : 4;
-        if (this.candCount >= need) {
-          this.actionLockUntil = now + 680;
-          this.callbacks.onAction(action);
-          this.cand = null;
-          this.candCount = 0;
+
+        const heldMs = now - this.candSince;
+        if (this.candCount >= 4 && heldMs >= 350) {
+          if (info.gesture === 'VICTORY') {
+            // ✌️ 比耶：受 1.8 秒冷却期保护，避免持续比耶时连闪狂切
+            if (now >= this.victoryCooldownUntil) {
+              this.victoryCooldownUntil = now + 1800;
+              this.cand = null;
+              this.candCount = 0;
+              this.candSince = 0;
+              this.callbacks.onAction('VICTORY');
+            }
+          } else if (now >= this.actionLockUntil) {
+            // ✋ OPEN（圣诞树）或 ✊ FIST（星河）：仅在目标态与当前态不同时触发切换
+            const currentMode = this.callbacks.getCurrentMode?.() || STATE.mode;
+            const wantsTree = info.gesture === 'OPEN';
+            const wantsGalaxy = info.gesture === 'FIST';
+            const isDifferent =
+              (wantsTree && currentMode !== 'TREE') ||
+              (wantsGalaxy && currentMode !== 'GALAXY');
+            if (isDifferent) {
+              this.actionLockUntil = now + 700;
+              this.cand = null;
+              this.candCount = 0;
+              this.candSince = 0;
+              this.callbacks.onAction(info.gesture);
+            }
+          }
         }
       }
 
-      if (now - this.lastStatusUpdate > 450) {
+      if (now - this.lastStatusUpdate > 650) {
         this.lastStatusUpdate = now;
         this.callbacks.onStatus(t('camHandSeen')(info.extended), 'detected');
       }
 
-      this.callbacks.onDiag(this.buildDiag(`ext=${info.extended} dx=${swipeDx.toFixed(2)}`));
+      this.callbacks.onDiag(this.buildDiag(`g=${info.gesture} ext=${info.extended}`));
     } catch (err) {
       this.lastErr = err?.message || String(err);
       this.inferErrorCount++;

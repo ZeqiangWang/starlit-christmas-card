@@ -15,8 +15,19 @@ export class FireworksOverlay {
     this.scale = 1;
     this.particles = [];
     this.smokes = [];
+    this.pendingTimers = [];
     this.glowCanvas = this.makeGlow(128);
     this.resize();
+  }
+
+  /** 切换离开照片态或进入默认树/星河态时，立即清理全部残留爱心/烟花粒子与定时器 */
+  clearAll() {
+    this.pendingTimers.forEach((id) => clearTimeout(id));
+    this.pendingTimers = [];
+    this.particles = [];
+    if (this.ctx) {
+      this.ctx.clearRect(0, 0, this.width, this.height);
+    }
   }
 
   setTheme(themeId) {
@@ -69,38 +80,45 @@ export class FireworksOverlay {
     }
   }
 
-  /** 比心解锁专属：在屏幕中央上方绽放一颗发光的玫瑰金心形烟花 */
-  spawnHeartBurst() {
+  /**
+   * ✌️ 比耶切图专属：轻盈精致的爱心开场动画（约 0.85~0.95 秒柔和凝聚绽放后自然消散，无残留杂乱礼炮）
+   * 仅在成功触发切换照片的开头调用，其余状态严格禁止出现！
+   */
+  spawnHeartIntro() {
+    this.clearAll();
     const cx = this.width / 2;
-    const cy = this.height * 0.42;
-    const s = Math.min(this.width, this.height) * 0.014;
+    const cy = this.height * 0.45;
+    const s = Math.min(this.width, this.height) * 0.0115;
     const colors = [
-      { r: 255, g: 132, b: 178 },
-      { r: 255, g: 196, b: 214 },
-      { r: 255, g: 224, b: 162 },
+      { r: 255, g: 138, b: 184 },
+      { r: 255, g: 204, b: 222 },
+      { r: 255, g: 228, b: 172 },
     ];
-    const total = 84;
+    const total = 68;
     for (let i = 0; i < total; i++) {
       const t = (i / total) * Math.PI * 2;
       const hx = 16 * Math.pow(Math.sin(t), 3);
       const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
       const color = colors[i % colors.length];
       this.particles.push({
-        x: cx,
-        y: cy,
-        vx: hx * s * 0.36,
-        vy: hy * s * 0.36,
-        life: 110 + Math.random() * 35,
-        maxLife: 145,
-        friction: 0.955,
-        gravity: 0.025 * this.scale,
-        width: 2.6 * this.scale,
+        x: cx + hx * s * 0.45,
+        y: cy + hy * s * 0.45,
+        vx: hx * s * 0.24,
+        vy: hy * s * 0.24,
+        life: 48 + Math.random() * 10, // ~0.85-0.95s at 60fps
+        maxLife: 58,
+        friction: 0.935,
+        gravity: 0.008 * this.scale,
+        width: 2.2 * this.scale,
         color,
         trail: [],
       });
     }
-    setTimeout(() => this.spawnWillow(this.width * 0.25, this.height * 0.3, 42), 260);
-    setTimeout(() => this.spawnWillow(this.width * 0.75, this.height * 0.3, 42), 460);
+  }
+
+  /** 兼容旧名，直接代理到轻盈 0.9s 爱心开场动画 */
+  spawnHeartBurst() {
+    this.spawnHeartIntro();
   }
 
   triggerCelebration() {

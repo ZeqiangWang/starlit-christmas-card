@@ -2839,28 +2839,52 @@ body.in-memories .photo-focus-backdrop {
   50% { transform: scale3d(1.035, 1.035, 1); }
 }
 
-/* 第三幕前 3 秒轻提示，随后柔和完全隐退 */
+/* 第三幕前 4 秒极简 3 手势小胶囊，随后柔和完全隐退；点击角落 ✋ 按钮可随时再看，也支持直接触屏点击切换 */
 .imm-whisper {
   position: fixed;
   bottom: max(30px, calc(env(safe-area-inset-bottom) + 18px));
   left: 50%;
   transform: translate3d(-50%, 8px, 0);
   z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   pointer-events: none;
-  padding: 6px 16px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(14, 8, 16, 0.58);
-  border: 1px solid rgba(255, 224, 168, 0.22);
-  color: rgba(255, 244, 224, 0.88);
+  background: rgba(14, 8, 16, 0.62);
+  border: 1px solid rgba(255, 224, 168, 0.24);
+  color: rgba(255, 244, 224, 0.9);
   font-size: 12.5px;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.4px;
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.85s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .imm-whisper.show {
-  opacity: 1;
+  opacity: 0.94;
   transform: translate3d(-50%, 0, 0);
+  pointer-events: auto;
+}
+.wh-chip {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 246, 232, 0.94);
+  font: inherit;
+  padding: 2px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.wh-chip:hover,
+.wh-chip:active {
+  background: rgba(255, 224, 152, 0.2);
+  color: #ffe29e;
+}
+.wh-sep {
+  opacity: 0.42;
+  user-select: none;
 }
 
 /* 角落低透明度极简纯图标栏（仅在第三幕 magic-active 显示，无操作自动淡化） */
