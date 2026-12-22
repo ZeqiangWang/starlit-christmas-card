@@ -340,6 +340,25 @@
             <span id="pay-orig-price" class="pay-orig">$5.99</span>
           </div>
           <p id="pay-note" class="pay-note"></p>
+
+          <!-- 国内扫码付完 1 秒自动解锁（部署 Vercel 并配好蓝兔/虎皮椒密钥后生效，未配时优雅跳转爱发电） -->
+          <div id="pay-scan-row" class="pay-scan-row" hidden>
+            <button type="button" id="btn-scan-wechat" class="pay-scan-btn wx">💬 微信扫码 ¥4.99 · 秒解锁</button>
+            <button type="button" id="btn-scan-alipay" class="pay-scan-btn ali">💙 支付宝扫码 ¥4.99 · 秒解锁</button>
+          </div>
+
+          <!-- 实时收款二维码与自动轮询区 -->
+          <div id="pay-qr-panel" class="pay-qr-panel" hidden>
+            <div class="pay-qr-frame">
+              <img id="pay-qr-img" src="" alt="Payment QR Code" />
+            </div>
+            <div id="pay-qr-status" class="pay-qr-status">正在生成专属收款码…</div>
+            <div class="pay-qr-actions">
+              <a id="pay-mobile-jump" class="btn-primary pay-qr-btn" href="#" target="_blank" rel="noopener" hidden>手机端直接唤起支付</a>
+              <button type="button" id="btn-qr-cancel" class="btn-ghost pay-qr-btn">取消 / 换其他方式</button>
+            </div>
+          </div>
+
           <a id="pay-buy-link" class="btn-primary pay-buy-btn" href="https://www.lemonsqueezy.com/" target="_blank" rel="noopener">
             Pay $1.99 · Get Access Code
           </a>

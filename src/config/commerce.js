@@ -116,6 +116,15 @@ export const COMMERCE_CONFIG = {
   // 解锁状态本地持久化 Key
   UNLOCK_STORAGE_KEY: 'starlit-xmas-commerce-unlocked-v1',
 
+  /**
+   * 微信/支付宝「页面内扫码 → 付完 1 秒自动解锁」后端 API 地址（部署到 Vercel 后自动免费获得！）
+   * - 如果整个网站直接跑在 Vercel：保持 '' 即可（自动请求同域 /api/pay-create）
+   * - 如果前端跑在 GitHub Pages，只把后端部署到 Vercel：填入你的 Vercel 域名（如 https://xxx.vercel.app）
+   *   即可实现在 GitHub Pages 上也支持网页内直接扫码秒解锁！
+   * - 未配置支付商户环境变量时，自动优雅回退到你的爱发电 ¥4.99 商品页 + 卡密解锁，绝不报错。
+   */
+  AUTO_PAY_API_BASE: '',
+
   // 单张贺卡支持的最大照片数量
   MAX_PHOTOS: 12,
 

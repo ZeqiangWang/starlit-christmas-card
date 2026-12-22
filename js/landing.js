@@ -46,8 +46,10 @@ export class LandingStudio {
     this.currencyUserTouched = false;
     this.lastGeneratedUrl = '';
     this.lastPayload = null;
+    this.pollTimer = null;
 
     this.bindEvents();
+    this.restoreFormDraft();
     this.applyLanguage(getLang());
     this.renderPhotoGrid();
     this.checkAutoUnlockFromUrl();
@@ -58,6 +60,52 @@ export class LandingStudio {
       this.applyLanguage(lang);
       this.renderPhotoGrid();
     });
+  }
+
+  /** 跳转到外部收款页前自动暂存表单草稿，付完款跳回自动还原内容并直接出链！ */
+  saveFormDraft() {
+    try {
+      const data = this.readFormData();
+      sessionStorage.setItem(
+        'starlit-xmas-form-draft-v1',
+        JSON.stringify({
+          to: data.to,
+          from: data.from,
+          msg: data.msg,
+          postmark: data.postmark,
+          headerStyle: data.headerStyle,
+          fx: data.fx,
+          bgm: data.bgm,
+          lang: data.lang,
+          theme: data.theme,
+        })
+      );
+    } catch {}
+  }
+
+  restoreFormDraft() {
+    try {
+      const raw = sessionStorage.getItem('starlit-xmas-form-draft-v1');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el && v) el.value = v;
+      };
+      setVal('inp-to', d.to);
+      setVal('inp-from', d.from);
+      setVal('inp-msg', d.msg);
+      setVal('inp-postmark', d.postmark);
+      setVal('inp-header-style', d.headerStyle);
+      setVal('inp-effect-style', d.fx);
+      setVal('inp-bgm-style', d.bgm);
+      setVal('inp-card-lang', d.lang);
+      if (d.theme) {
+        document.querySelectorAll('.ld-theme-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.theme === d.theme);
+        });
+      }
+    } catch {}
   }
 
   /** 智能识别默认币种：中文→¥4.99 CNY；法/西或欧洲时区→€1.99 EUR；其余→$1.99 USD */
@@ -86,6 +134,11 @@ export class LandingStudio {
         const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
         history.replaceState(null, '', cleanUrl);
         this.callbacks.onToast?.(t('codeSuccess', getLang()), 3600);
+        // 若跳回时已恢复草稿文案，直接自动生成专属链接！
+        const draft = this.readFormData();
+        if (draft.to && draft.from && draft.msg) {
+          await this.generateShareLink();
+        }
       }
     } catch {}
   }
@@ -101,6 +154,7 @@ export class LandingStudio {
     const noteEl = document.getElementById('pay-note');
     const buyLink = document.getElementById('pay-buy-link');
     const methodsEl = document.getElementById('pay-methods');
+    const scanRow = document.getElementById('pay-scan-row');
 
     if (priceEl) priceEl.textContent = pricing.price;
     if (origEl) origEl.textContent = pricing.origPrice;
@@ -111,6 +165,102 @@ export class LandingStudio {
     }
     if (methodsEl) {
       methodsEl.textContent = pricing.methods[lang] || pricing.methods.en;
+    }
+    // 人民币模式下展示「微信 / 支付宝扫码 1 秒自动解锁」按钮（GitHub Pages 纯静态需配置 AUTO_PAY_API_BASE；Vercel 及自定义域名自带 /api 后端直接生效）
+    if (scanRow) {
+      const showScan = this.currency === 'CNY' && Boolean(COMMERCE_CONFIG.AUTO_PAY_API_BASE || !location.hostname.endsWith('.github.io'));
+      scanRow.hidden = !showScan;
+    }
+  }
+
+  stopPayPolling() {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+    const qrPanel = document.getElementById('pay-qr-panel');
+    if (qrPanel) qrPanel.hidden = true;
+  }
+
+  /** 页面内微信 / 支付宝扫码支付 → 实时查单 → 付完 1 秒自动解锁并生成专属链接 */
+  async startInstantQrPay(channel) {
+    this.stopPayPolling();
+    const apiBase = (COMMERCE_CONFIG.AUTO_PAY_API_BASE || '').replace(/\/+$/, '');
+    const qrPanel = document.getElementById('pay-qr-panel');
+    const qrImg = document.getElementById('pay-qr-img');
+    const qrStatus = document.getElementById('pay-qr-status');
+    const mobileJump = document.getElementById('pay-mobile-jump');
+    const errEl = document.getElementById('pay-error');
+
+    if (errEl) errEl.textContent = '';
+    if (qrPanel) qrPanel.hidden = false;
+    if (qrImg) qrImg.style.display = 'none';
+    if (mobileJump) mobileJump.hidden = true;
+    if (qrStatus) qrStatus.textContent = channel === 'alipay' ? '正在生成支付宝 ¥4.99 收款码…' : '正在生成微信 ¥4.99 收款码…';
+
+    try {
+      const res = await fetch(`${apiBase}/api/pay-create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel }),
+      });
+      if (!res.ok) throw new Error(`HTTP_${res.status}`);
+      const data = await res.json();
+
+      if (!data.ok) {
+        this.stopPayPolling();
+        if (data.code === 'NOT_CONFIGURED') {
+          this.saveFormDraft();
+          this.callbacks.onToast?.('正在跳转爱发电 ¥4.99 收银台（支持微信 / 支付宝）…', 2600);
+          window.open(COMMERCE_CONFIG.CN_PAY_URL, '_blank', 'noopener');
+          return;
+        }
+        if (errEl) errEl.textContent = data.message || '暂时无法生成收款码，请使用下方爱发电通道';
+        return;
+      }
+
+      if (qrImg && data.qrImg) {
+        qrImg.src = data.qrImg;
+        qrImg.style.display = 'block';
+      }
+      if (mobileJump && data.codeUrl) {
+        mobileJump.href = data.codeUrl;
+        mobileJump.hidden = false;
+      }
+      if (qrStatus) {
+        qrStatus.textContent =
+          channel === 'alipay'
+            ? '请用支付宝扫码支付 ¥4.99 · 付完 1 秒自动解锁'
+            : '请用微信扫码支付 ¥4.99 · 付完 1 秒自动解锁';
+      }
+
+      // 每 2 秒轮询支付网关核验结果，付完瞬间自动解锁并直接生成贺卡链接！
+      const deadline = Date.now() + (data.expiresIn || 300) * 1000;
+      this.pollTimer = setInterval(async () => {
+        if (Date.now() > deadline) {
+          this.stopPayPolling();
+          if (errEl) errEl.textContent = '收款码已超时，请重新点击扫码支付';
+          return;
+        }
+        try {
+          const stRes = await fetch(
+            `${apiBase}/api/pay-status?orderId=${encodeURIComponent(data.orderId)}&channel=${encodeURIComponent(channel)}&sig=${encodeURIComponent(data.sig)}`
+          );
+          const st = await stRes.json();
+          if (st?.paid) {
+            this.stopPayPolling();
+            this.saveUnlockedState();
+            this.closePayModal();
+            this.callbacks.onToast?.('🎉 支付成功！已为你自动解锁并生成专属贺卡链接', 3600);
+            await this.generateShareLink();
+          }
+        } catch {}
+      }, 2000);
+    } catch {
+      this.stopPayPolling();
+      this.saveFormDraft();
+      this.callbacks.onToast?.('正在前往爱发电 ¥4.99 收银台（支持微信 / 支付宝）…', 2600);
+      window.open(COMMERCE_CONFIG.CN_PAY_URL, '_blank', 'noopener');
     }
   }
 
@@ -464,6 +614,7 @@ export class LandingStudio {
   }
 
   closePayModal() {
+    this.stopPayPolling();
     this.payModal?.classList.remove('open');
   }
 
@@ -640,11 +791,18 @@ export class LandingStudio {
       tab.addEventListener('click', () => {
         const curr = tab.dataset.currency;
         if (!COMMERCE_CONFIG.PRICING?.[curr]) return;
+        this.stopPayPolling();
         this.currency = curr;
         this.currencyUserTouched = true;
         this.renderPricingCard(getLang());
       });
     });
+
+    // 页面内扫码支付（付完 1 秒自动解锁） & 跳转外链前自动保存草稿
+    document.getElementById('btn-scan-wechat')?.addEventListener('click', () => this.startInstantQrPay('wechat'));
+    document.getElementById('btn-scan-alipay')?.addEventListener('click', () => this.startInstantQrPay('alipay'));
+    document.getElementById('btn-qr-cancel')?.addEventListener('click', () => this.stopPayPolling());
+    document.getElementById('pay-buy-link')?.addEventListener('click', () => this.saveFormDraft());
 
     document.getElementById('btn-verify-code')?.addEventListener('click', () => this.handleVerifyCode());
     document.getElementById('inp-access-code')?.addEventListener('keydown', (e) => {

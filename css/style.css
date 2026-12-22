@@ -3033,3 +3033,71 @@ body:not(.magic-active) #webcam-wrapper {
   color: var(--muted);
   letter-spacing: 0.3px;
 }
+
+/* 微信/支付宝页面内扫码 1 秒自动解锁面板 */
+.pay-scan-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.pay-scan-btn {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.16s ease, opacity 0.2s;
+}
+.pay-scan-btn:hover {
+  opacity: 0.92;
+  transform: translate3d(0, -1px, 0);
+}
+.pay-scan-btn.wx {
+  background: linear-gradient(135deg, #16b85a, #0e9447);
+}
+.pay-scan-btn.ali {
+  background: linear-gradient(135deg, #1677ff, #0958d9);
+}
+.pay-qr-panel {
+  margin: 10px 0 12px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.pay-qr-frame {
+  width: 176px;
+  height: 176px;
+  margin: 0 auto 10px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+}
+.pay-qr-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pay-qr-status {
+  font-size: 12.5px;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+.pay-qr-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pay-qr-btn {
+  padding: 7px 14px;
+  font-size: 12px;
+  border-radius: 999px;
+  text-decoration: none;
+}
