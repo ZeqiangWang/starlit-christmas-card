@@ -17,7 +17,7 @@
 
 export const COMMERCE_CONFIG = {
   // ★ 部署上线后的正式 HTTPS 域名（末尾不要加斜杠）
-  SITE_BASE_URL: 'https://zeqiangwang.github.io/starlit-christmas-card',
+  SITE_BASE_URL: 'https://starlit-christmas-card.vercel.app',
 
   // ── 1. 中国区收款（¥4.99 人民币 · 圣诞限时 4.5 折 · 爱发电官方商品直链）──────
   CN_PAY_URL: 'https://ifdian.net/item/ea55966efdd311f1b92a52540083324c',
@@ -181,7 +181,7 @@ export const COMMERCE_CONFIG = {
    *   即可实现在 GitHub Pages 上也支持网页内直接扫码秒解锁！
    * - 未配置支付商户环境变量时，自动优雅回退到你的爱发电 ¥4.99 商品页 + 卡密解锁，绝不报错。
    */
-  AUTO_PAY_API_BASE: '',
+  AUTO_PAY_API_BASE: 'https://starlit-christmas-card.vercel.app',
 
   // 单张贺卡支持的最大照片数量
   MAX_PHOTOS: 12,
