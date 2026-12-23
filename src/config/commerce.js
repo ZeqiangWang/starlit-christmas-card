@@ -29,8 +29,8 @@ export const COMMERCE_CONFIG = {
   CN_PAY_PLATFORM: '立即支付 ¥4.99 解锁（微信 / 支付宝）',
 
   // ── 2. 海外默认主收款通道：Ko-fi（支持 Visa / Mastercard / PayPal，零抽成、自动发回跳解锁链接）──
-  // ★★★ 重要：建好 Ko-fi 商品后，把下方链接替换为你自己的真实 Ko-fi Shop 商品链接即可正式收款！★★★
-  KOFI_SHOP_URL: 'https://ko-fi.com/s/替换成我的Ko-fi商品ID',
+  // 已绑定正式上线的 Ko-fi Shop 数字商品链接（付款后自动回跳并解锁草稿）：
+  KOFI_SHOP_URL: 'https://ko-fi.com/s/de259a4335',
 
   // 可选：若后续为欧元/美元分别配置了独立的 Stripe / Gumroad 链接，填入后自动优先使用；留空默认走上方 KOFI_SHOP_URL
   EN_PAY_URL_EUR: '',
