@@ -17,6 +17,14 @@ assets/audio/*.m4a
 assets/audio/*.wav
 assets/audio/*.ogg
 
-# Private plaintext license keys (NEVER commit to GitHub)
+# Private plaintext license keys & payment secrets (NEVER commit to GitHub)
 codes-private-*.txt
+.env
+.env.local
+.env.*.local
+*.pem
+*.p12
+*.key
+apiclient_*.pem
+
 

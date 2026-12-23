@@ -392,7 +392,42 @@ export class LandingStudio {
     if (qrPanel) qrPanel.hidden = true;
   }
 
-  /** 页面内微信 / 支付宝扫码支付 → 实时查单 → 付完 1 秒自动解锁并生成专属链接 */
+  /** 本地用已内置的 qrcode 库将 weixin://wxpay/bizpayurl?... 渲染为纯黑白高清二维码 DataURL */
+  renderQrTextToDataUrl(text, sizePx = 220) {
+    try {
+      const qrFactory = globalThis.qrcode;
+      if (typeof qrFactory !== 'function' || !text) return '';
+      if (qrFactory.stringToBytesFuncs?.UTF8) {
+        qrFactory.stringToBytes = qrFactory.stringToBytesFuncs.UTF8;
+      }
+      const qr = qrFactory(0, 'M');
+      qr.addData(String(text), 'Byte');
+      qr.make();
+      const count = qr.getModuleCount();
+      const quiet = 3;
+      const total = count + quiet * 2;
+      const cell = Math.max(3, Math.floor(sizePx / total));
+      const actual = total * cell;
+      const c = document.createElement('canvas');
+      c.width = actual;
+      c.height = actual;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, actual, actual);
+      ctx.fillStyle = '#000000';
+      for (let r = 0; r < count; r++) {
+        for (let col = 0; col < count; col++) {
+          if (qr.isDark(r, col)) ctx.fillRect((col + quiet) * cell, (r + quiet) * cell, cell, cell);
+        }
+      }
+      return c.toDataURL('image/png');
+    } catch {
+      return '';
+    }
+  }
+
+  /** 页面内微信官方 APIv3 Native / 第三方扫码支付 → 实时查单 → 付完 1 秒自动解锁并生成专属链接 */
   async startInstantQrPay(channel) {
     this.stopPayPolling();
     const apiBase = (COMMERCE_CONFIG.AUTO_PAY_API_BASE || '').replace(/\/+$/, '');
@@ -406,9 +441,62 @@ export class LandingStudio {
     if (qrPanel) qrPanel.hidden = false;
     if (qrImg) qrImg.style.display = 'none';
     if (mobileJump) mobileJump.hidden = true;
-    if (qrStatus) qrStatus.textContent = channel === 'alipay' ? '正在生成支付宝 ¥4.99 收款码…' : '正在生成微信 ¥4.99 收款码…';
+    if (qrStatus) qrStatus.textContent = channel === 'alipay' ? '正在生成支付宝 ¥4.99 收款码…' : '正在生成微信支付 ¥4.99 官方收款码…';
 
     try {
+      // 1. 微信通道优先调用微信支付官方 APIv3 (/api/wechat-pay/create-order)
+      if (channel === 'wechat') {
+        try {
+          const wxRes = await fetch(`${apiBase}/api/wechat-pay/create-order`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ channel: 'wechat' }),
+          });
+          if (wxRes.ok) {
+            const wxData = await wxRes.json();
+            if (wxData?.ok && wxData?.codeUrl) {
+              const qrDataUrl = this.renderQrTextToDataUrl(wxData.codeUrl, 240);
+              if (qrImg && qrDataUrl) {
+                qrImg.src = qrDataUrl;
+                qrImg.style.display = 'block';
+              }
+              if (qrStatus) qrStatus.textContent = '请用微信扫码支付 ¥4.99 · 付完 1 秒自动解锁';
+
+              const deadline = Date.now() + (wxData.expiresIn || 300) * 1000;
+              this.pollTimer = setInterval(async () => {
+                if (Date.now() > deadline) {
+                  this.stopPayPolling();
+                  if (errEl) errEl.textContent = '收款码已超时，请重新点击微信支付';
+                  return;
+                }
+                try {
+                  const stRes = await fetch(
+                    `${apiBase}/api/wechat-pay/query-order?outTradeNo=${encodeURIComponent(wxData.outTradeNo)}&sig=${encodeURIComponent(wxData.sig)}`
+                  );
+                  const st = await stRes.json();
+                  if (st?.paid) {
+                    this.stopPayPolling();
+                    this.saveUnlockedState();
+                    this.clearPendingCheckoutFlag();
+                    this.closePayModal();
+                    this.callbacks.onToast?.('🎉 微信支付成功！已为你自动解锁并生成专属贺卡链接', 3800);
+                    await this.generateShareLink();
+                  }
+                } catch {}
+              }, 2000);
+              return;
+            }
+            // 若官方 APIv3 已配置但返回业务错误（如签名/参数错误），直接展示真实提示
+            if (wxData && wxData.code && wxData.code !== 'NOT_CONFIGURED') {
+              this.stopPayPolling();
+              if (errEl) errEl.textContent = wxData.message || `微信下单失败 (${wxData.code})`;
+              return;
+            }
+          }
+        } catch {}
+      }
+
+      // 2. 回退到通用扫码网关 (/api/pay-create: 蓝兔/虎皮椒) 或爱发电 ¥4.99 商品页
       const res = await fetch(`${apiBase}/api/pay-create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -420,7 +508,7 @@ export class LandingStudio {
       if (!data.ok) {
         this.stopPayPolling();
         if (data.code === 'NOT_CONFIGURED') {
-          this.saveFormDraft();
+          this.saveFormDraft({ pendingCheckout: true });
           this.callbacks.onToast?.('正在跳转爱发电 ¥4.99 收银台（支持微信 / 支付宝）…', 2600);
           window.open(COMMERCE_CONFIG.CN_PAY_URL, '_blank', 'noopener');
           return;
@@ -429,8 +517,9 @@ export class LandingStudio {
         return;
       }
 
-      if (qrImg && data.qrImg) {
-        qrImg.src = data.qrImg;
+      const qrSrc = data.qrImg || this.renderQrTextToDataUrl(data.codeUrl, 240);
+      if (qrImg && qrSrc) {
+        qrImg.src = qrSrc;
         qrImg.style.display = 'block';
       }
       if (mobileJump && data.codeUrl) {
@@ -460,6 +549,7 @@ export class LandingStudio {
           if (st?.paid) {
             this.stopPayPolling();
             this.saveUnlockedState();
+            this.clearPendingCheckoutFlag();
             this.closePayModal();
             this.callbacks.onToast?.('🎉 支付成功！已为你自动解锁并生成专属贺卡链接', 3600);
             await this.generateShareLink();
