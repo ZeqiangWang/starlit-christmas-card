@@ -19,14 +19,17 @@ export const COMMERCE_CONFIG = {
   // ★ 部署上线后的正式 HTTPS 域名（末尾不要加斜杠）
   SITE_BASE_URL: 'https://starlit-christmas-card.vercel.app',
 
-  // ── 1. 中国区收款（¥4.99 人民币 · 圣诞限时 4.5 折 · 爱发电官方商品直链）──────
+  // ★ 官方客服邮箱（仅制作页展示：页脚 / 付费弹窗底部 / 客服求助弹窗；收件人 ?card= 页面严格隐藏）
+  SUPPORT_EMAIL: 'unicornjin97@gmail.com',
+
+  // ── 1. 中国区收款（¥4.99 人民币 · 圣诞限时 4.5 折 · 仅保留唯一微信支付主通道）──────
   CN_PAY_URL: 'https://ifdian.net/item/ea55966efdd311f1b92a52540083324c',
   CN_PRICE: '¥4.99',
   CN_ORIGINAL_PRICE: '¥10.99',
   CN_DISCOUNT_BADGE: '圣诞限时特惠 · 4.5折',
   CN_SAVE_TEXT: '立省 ¥6',
   CN_PRICE_NOTE: '一次解锁永久有效 · 含 12 张高清照片与复古火漆二维码信件图',
-  CN_PAY_PLATFORM: '立即支付 ¥4.99 解锁（微信 / 支付宝）',
+  CN_PAY_PLATFORM: '微信支付 ¥4.99',
 
   // ── 2. 海外默认主收款通道：Gumroad 直达结账（?wanted=true 跳过商品页，直接输入 Visa/Mastercard 卡号、Apple Pay 或 PayPal）──
   // 备选 Ko-fi 商品直链（保留作备用兜底）：
@@ -91,16 +94,16 @@ export const COMMERCE_CONFIG = {
       payUrlKey: 'CN_PAY_URL',
       noteKey: 'CN_PRICE_NOTE',
       cta: {
-        zh: '立即解锁 ¥4.99（微信 / 支付宝）',
-        en: 'Pay ¥4.99 CNY (Alipay / WeChat)',
-        fr: 'Payer ¥4.99 CNY',
-        es: 'Pagar ¥4.99 CNY',
+        zh: '微信支付 ¥4.99',
+        en: 'WeChat Pay ¥4.99 CNY',
+        fr: 'WeChat Pay ¥4.99 CNY',
+        es: 'WeChat Pay ¥4.99 CNY',
       },
       methods: {
-        zh: '支持 微信支付 · 支付宝 · 自动发码',
-        en: 'WeChat Pay · Alipay · Instant Access Code',
-        fr: 'WeChat Pay · Alipay · Code instantané',
-        es: 'WeChat Pay · Alipay · Código instantáneo',
+        zh: '微信支付官方收款 · 扫码后自动解锁',
+        en: 'WeChat Pay · Instant Auto-Unlock',
+        fr: 'WeChat Pay · Déblocage instantané',
+        es: 'WeChat Pay · Desbloqueo instantáneo',
       },
     },
     EUR: {
@@ -177,11 +180,8 @@ export const COMMERCE_CONFIG = {
   DRAFT_STORAGE_KEY: 'xmas_card_draft_v1',
 
   /**
-   * 微信/支付宝「页面内扫码 → 付完 1 秒自动解锁」后端 API 地址（部署到 Vercel 后自动免费获得！）
-   * - 如果整个网站直接跑在 Vercel：保持 '' 即可（自动请求同域 /api/pay-create）
-   * - 如果前端跑在 GitHub Pages，只把后端部署到 Vercel：填入你的 Vercel 域名（如 https://xxx.vercel.app）
-   *   即可实现在 GitHub Pages 上也支持网页内直接扫码秒解锁！
-   * - 未配置支付商户环境变量时，自动优雅回退到你的爱发电 ¥4.99 商品页 + 卡密解锁，绝不报错。
+   * 微信支付 APIv3「页面内扫码 → 付完自动解锁直达成品页」后端 API 地址（部署到 Vercel 后自动免费获得！）
+   * - 前端跑在 Vercel 时请求同域 /api/wechat-pay/create-order 与 /api/wechat-pay/query-order
    */
   AUTO_PAY_API_BASE: 'https://starlit-christmas-card.vercel.app',
 

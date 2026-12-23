@@ -335,9 +335,21 @@
           </div>
         </section>
       </div>
+
+      <!-- 制作页底部客服页脚（仅在 #landing-view 制作页展示，收件人 ?card= 页面严格隐藏） -->
+      <footer class="ld-footer" aria-label="Support and contact">
+        <div class="ld-footer-inner">
+          <span id="ld-footer-help-lbl" class="ld-footer-lbl">Need help with your card or order?</span>
+          <div class="support-email-bar">
+            <a id="footer-support-mailto" class="support-email-link" href="mailto:unicornjin97@gmail.com">unicornjin97@gmail.com</a>
+            <button type="button" class="support-copy-btn" data-copy-support-email>Copy Email</button>
+            <button type="button" id="btn-open-support-footer" class="support-help-btn">Support</button>
+          </div>
+        </div>
+      </footer>
     </main>
 
-    <!-- 付费解锁弹窗（三币种圣诞限时折扣卡片 · 支持 Gumroad / Stripe / Ko-fi / PayPal / 爱发电与 SHA-256 核销） -->
+    <!-- 付费解锁弹窗（三币种圣诞限时折扣卡片 · 中文仅保留微信支付 ¥4.99 · 海外保留 Gumroad / PayPal） -->
     <div id="modal-unlock" class="modal-backdrop">
       <div class="modal-panel unlock-panel">
         <div class="modal-head">
@@ -370,21 +382,20 @@
             <li id="pay-perk-3">✓ One-time Payment · Permanent Link</li>
           </ul>
 
-          <!-- 国内扫码付完 1 秒自动解锁（部署 Vercel 并配好蓝兔/虎皮椒密钥后生效，未配时优雅跳转爱发电） -->
+          <!-- 中国版唯一主通道：微信支付 ¥4.99（官方 APIv3 扫码 → 2.5 秒轮询 → 付完自动直达成品页） -->
           <div id="pay-scan-row" class="pay-scan-row" hidden>
-            <button type="button" id="btn-scan-wechat" class="pay-scan-btn wx">💬 微信扫码 ¥4.99 · 秒解锁</button>
-            <button type="button" id="btn-scan-alipay" class="pay-scan-btn ali">💙 支付宝扫码 ¥4.99 · 秒解锁</button>
+            <button type="button" id="btn-scan-wechat" class="pay-scan-btn wx">💬 微信支付 ¥4.99</button>
           </div>
 
           <!-- 实时收款二维码与自动轮询区 -->
           <div id="pay-qr-panel" class="pay-qr-panel" hidden>
             <div class="pay-qr-frame">
-              <img id="pay-qr-img" src="" alt="Payment QR Code" />
+              <img id="pay-qr-img" src="" alt="WeChat Pay QR Code" />
             </div>
-            <div id="pay-qr-status" class="pay-qr-status">正在生成专属收款码…</div>
+            <div id="pay-qr-status" class="pay-qr-status">正在生成微信支付 ¥4.99 官方收款码…</div>
             <div class="pay-qr-actions">
-              <a id="pay-mobile-jump" class="btn-primary pay-qr-btn" href="#" target="_blank" rel="noopener" hidden>手机端直接唤起支付</a>
-              <button type="button" id="btn-qr-cancel" class="btn-ghost pay-qr-btn">取消 / 换其他方式</button>
+              <a id="pay-mobile-jump" class="btn-primary pay-qr-btn" href="#" target="_blank" rel="noopener" hidden>手机端直接唤起微信支付</a>
+              <button type="button" id="btn-qr-cancel" class="btn-ghost pay-qr-btn">取消 / 重新获取</button>
             </div>
           </div>
 
@@ -400,12 +411,12 @@
             Instant checkout with Visa, Mastercard, Apple Pay &amp; PayPal · Tap the unlock link on your receipt or paste your License Key below.
           </p>
 
-          <!-- 支付信任徽标栏（海外：Visa / Mastercard / Apple Pay / PayPal；国内：微信支付 / 支付宝） -->
+          <!-- 支付信任徽标栏（海外：Visa / Mastercard / Apple Pay / PayPal；国内：微信支付） -->
           <div id="pay-trust-badges" class="pay-trust-badges" aria-label="Accepted payment methods"></div>
 
           <!-- 直接展示 PayPal 收款二维码（受 commerce.js 中 SHOW_PAYPAL_QR 开关控制，打开解锁弹窗即可直接扫码支付） -->
           <details id="pay-paypal-details" class="pay-paypal-details" open hidden>
-            <summary id="pay-paypal-toggle" class="pay-paypal-toggle">Or scan PayPal QR directly</summary>
+            <summary id="pay-paypal-toggle" class="pay-paypal-toggle">Scan PayPal QR Directly</summary>
             <div class="pay-paypal-body">
               <div class="pay-paypal-qr-wrap">
                 <img id="pay-paypal-qr-img" src="./public/paypal-qr.jpg" alt="PayPal QR Code - Wang ZeQiang" />
@@ -419,14 +430,53 @@
 
         <div class="pay-divider"></div>
 
-        <div class="pay-code-box">
-          <label id="pay-code-lbl" for="inp-access-code">Have an access code or License Key?</label>
-          <div class="pay-code-row">
-            <input id="inp-access-code" type="text" placeholder="Enter access code or Gumroad license key" autocomplete="off" />
-            <button type="button" id="btn-verify-code" class="btn-primary">Unlock</button>
+        <!-- 兑换码 / 卡密兜底区（中文版默认折叠保持纯净，海外版默认展开方便输入 Gumroad License Key） -->
+        <details id="pay-code-details" class="pay-code-details" open>
+          <summary id="pay-code-lbl" class="pay-code-summary">Have an access code or License Key?</summary>
+          <div class="pay-code-box">
+            <div class="pay-code-row">
+              <input id="inp-access-code" type="text" placeholder="Enter access code or Gumroad license key" autocomplete="off" />
+              <button type="button" id="btn-verify-code" class="btn-primary">Unlock</button>
+            </div>
+            <div id="pay-error" class="pay-error" role="alert"></div>
           </div>
-          <div id="pay-error" class="pay-error" role="alert"></div>
+        </details>
+
+        <!-- 付费弹窗底部客服邮箱直显区（点击直发邮件 + 一键复制 + 打开客服求助弹窗） -->
+        <div class="pay-support-strip">
+          <div class="pay-support-head">
+            <span id="pay-support-lbl" class="pay-support-lbl">Need help? Email us anytime:</span>
+            <button type="button" id="btn-open-support-modal" class="support-help-link">Help Center</button>
+          </div>
+          <div class="support-email-bar compact">
+            <a id="pay-support-mailto" class="support-email-link" href="mailto:unicornjin97@gmail.com">unicornjin97@gmail.com</a>
+            <button type="button" class="support-copy-btn" data-copy-support-email>Copy Email</button>
+          </div>
         </div>
+      </div>
+    </div>
+
+    <!-- 客服求助弹窗（仅制作页触发，收件人 ?card= 页面严格隐藏） -->
+    <div id="modal-support" class="modal-backdrop">
+      <div class="modal-panel support-panel">
+        <div class="modal-head">
+          <h3 id="sup-title">Customer Support</h3>
+          <button type="button" class="modal-close" aria-label="Close">×</button>
+        </div>
+        <p id="sup-desc" class="sup-desc">
+          Having trouble with payment, unlocking, or sharing your Christmas card? Reach out anytime—we usually reply within a few hours.
+        </p>
+        <div class="sup-email-card">
+          <span id="sup-email-lbl" class="sup-email-lbl">Official Support Email</span>
+          <a id="modal-support-mailto" class="sup-email-addr" href="mailto:unicornjin97@gmail.com">unicornjin97@gmail.com</a>
+          <div class="sup-actions">
+            <a id="modal-support-send-btn" class="btn-primary sup-btn" href="mailto:unicornjin97@gmail.com">✉️ Send Support Email</a>
+            <button type="button" class="btn-ghost sup-btn" data-copy-support-email>📋 Copy Email</button>
+          </div>
+        </div>
+        <p id="sup-tip" class="sup-tip">
+          Tip: If you're inside WeChat or don't have a mail app configured, tap "Copy Email" and send from your favorite email app.
+        </p>
       </div>
     </div>
 

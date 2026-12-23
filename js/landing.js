@@ -26,9 +26,12 @@ import {
   serializePhotosForUrl,
 } from '../src/services/photoStorage.js';
 import {
+  SUPPORT_EMAIL,
   isValidEmail,
   sendEnvelopeEmail,
+  buildMailtoUrl,
   buildGmailUrl,
+  buildSupportMailtoUrl,
 } from '../src/services/emailService.js';
 import {
   buildInviteMessage,
@@ -46,6 +49,7 @@ export class LandingStudio {
     // { onPreviewDemo, onPreviewCard, onThemePreview, onToast, getPhotos, addPhotos, removePhoto, clearPhotos, restorePresets }
     this.root = document.getElementById('landing-view');
     this.payModal = document.getElementById('modal-unlock');
+    this.supportModal = document.getElementById('modal-support');
     this.resultBox = document.getElementById('generated-box');
     this.unlocked = this.readUnlockedState();
     this.currency = this.detectDefaultCurrency(getLang());
@@ -99,7 +103,7 @@ export class LandingStudio {
 
   /**
    * 统一「支付成功 → 自动解锁 → 直达成品页」核心状态流：
-   * 兼容 wechat / alipay / paypal / stripe / gumroad / unlock / code / sync 全渠道：
+   * 兼容 wechat / paypal / stripe / gumroad / unlock / code / sync 全渠道：
    * 1. 立即写入 xmas_card_unlocked = true，完整保留当前表单文字与 12 张 Cloudinary 照片；
    * 2. 自动关闭支付弹窗并弹出节日成功提示；
    * 3. 若已填写祝福语（或收件人/寄件人），自动生成 ?card= 专属链接与 1080×1440 高清火漆信件海报并平滑滚动到成品区；
@@ -527,31 +531,35 @@ export class LandingStudio {
     setTxt('pay-perk-3', 'payPerk3');
 
     if (buyLink) {
-      const url =
-        this.currency === 'CNY'
-          ? COMMERCE_CONFIG.CN_PAY_URL
-          : COMMERCE_CONFIG[pricing.payUrlKey]?.trim() ||
-            COMMERCE_CONFIG[pricing.fallbackPayUrlKey]?.trim() ||
-            COMMERCE_CONFIG.EN_PAY_URL?.trim() ||
-            COMMERCE_CONFIG.KOFI_SHOP_URL;
-      buyLink.href = url;
-      buyLink.textContent = pricing.cta[lang] || pricing.cta.en;
-      const useGumroadOverlay = Boolean(COMMERCE_CONFIG.GUMROAD_OVERLAY && /gumroad\.com/i.test(url));
-      buyLink.classList.toggle('gumroad-button', useGumroadOverlay);
-      if (useGumroadOverlay) this.ensureGumroadOverlayScript();
+      if (this.currency === 'CNY') {
+        // 中文版仅保留唯一「微信支付 ¥4.99」主按钮，隐藏外部跳转按钮保持界面纯净
+        buyLink.hidden = true;
+      } else {
+        buyLink.hidden = false;
+        const url =
+          COMMERCE_CONFIG[pricing.payUrlKey]?.trim() ||
+          COMMERCE_CONFIG[pricing.fallbackPayUrlKey]?.trim() ||
+          COMMERCE_CONFIG.EN_PAY_URL?.trim() ||
+          COMMERCE_CONFIG.KOFI_SHOP_URL;
+        buyLink.href = url;
+        buyLink.textContent = pricing.cta[lang] || pricing.cta.en;
+        const useGumroadOverlay = Boolean(COMMERCE_CONFIG.GUMROAD_OVERLAY && /gumroad\.com/i.test(url));
+        buyLink.classList.toggle('gumroad-button', useGumroadOverlay);
+        if (useGumroadOverlay) this.ensureGumroadOverlayScript();
+      }
     }
 
-    // Ko-fi 主按钮下方回跳引导小字（仅海外模式展示）
+    // 海外主按钮下方回跳引导小字（仅海外模式展示）
     if (kofiNoteEl) {
       kofiNoteEl.hidden = this.currency === 'CNY';
       kofiNoteEl.textContent = t('payKofiSubnote', lang);
     }
 
-    // 支付信任图标栏
+    // 支付信任图标栏（中文仅保留微信支付，彻底移除支付宝）
     if (trustEl) {
       const chips =
         this.currency === 'CNY'
-          ? ['💬 微信支付', '💙 支付宝', '⚡ 自动发码']
+          ? ['💬 微信支付官方直连', '⚡ 付完自动解锁']
           : ['VISA', 'Mastercard', 'Apple Pay', 'PayPal'];
       trustEl.innerHTML = chips.map((c) => `<span class="pay-trust-chip">${esc(c)}</span>`).join('');
     }
@@ -573,16 +581,48 @@ export class LandingStudio {
       paypalHint.textContent = typeof fn === 'function' ? fn(pricing.price) : String(fn || '');
     }
 
-    // 人民币模式下展示「微信 / 支付宝扫码 1 秒自动解锁」按钮（GitHub Pages 纯静态需配置 AUTO_PAY_API_BASE；Vercel 及自定义域名自带 /api 后端直接生效）
-    if (scanRow) {
-      const showScan =
-        this.currency === 'CNY' &&
-        Boolean(COMMERCE_CONFIG.AUTO_PAY_API_BASE || !location.hostname.endsWith('.github.io'));
-      scanRow.hidden = !showScan;
+    // 兑换码兜底区：中文模式默认折叠保持纯净，海外模式默认展开方便粘贴 Gumroad License Key
+    const codeDetails = document.getElementById('pay-code-details');
+    if (codeDetails) {
+      codeDetails.open = this.currency !== 'CNY';
     }
+
+    // 中文模式下展示唯一主按钮「💬 微信支付 ¥4.99」
+    if (scanRow) {
+      scanRow.hidden = this.currency !== 'CNY';
+    }
+
+    // 同步刷新各处客服邮箱 mailto 链接（自动带入当前语言、币种与草稿状态）
+    this.updateSupportLinks(lang);
 
     // 海外模式下若配置了 PAYPAL_CLIENT_ID 或已注入 PayPal JS SDK，自动渲染嵌入式 PayPalButtons
     this.renderPayPalButtons(this.currency);
+  }
+
+  /** 动态生成带中英文温馨模板与草稿状态的客服 mailto 链接（unicornjin97@gmail.com） */
+  updateSupportLinks(lang = getLang()) {
+    const draftMsg = document.getElementById('inp-msg')?.value.trim() || '';
+    const photoCount = (this.callbacks.getPhotos?.() || []).length;
+    const href = buildSupportMailtoUrl({
+      lang,
+      currency: this.currency,
+      hasDraft: Boolean(draftMsg),
+      photoCount,
+      unlocked: this.unlocked,
+    });
+    ['footer-support-mailto', 'pay-support-mailto', 'modal-support-mailto', 'modal-support-send-btn'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.href = href;
+    });
+  }
+
+  openSupportModal() {
+    this.updateSupportLinks(getLang());
+    this.supportModal?.classList.add('open');
+  }
+
+  closeSupportModal() {
+    this.supportModal?.classList.remove('open');
   }
 
   stopPayPolling() {
@@ -629,8 +669,8 @@ export class LandingStudio {
     }
   }
 
-  /** 页面内微信官方 APIv3 Native / 第三方扫码支付 → 实时查单 → 付完 1 秒自动解锁并生成专属链接 */
-  async startInstantQrPay(channel) {
+  /** 页面内微信支付官方 APIv3 Native 扫码 → 每 2.5 秒轮询 → 付完自动关闭弹窗并直达成品页 */
+  async startInstantQrPay() {
     this.stopPayPolling();
     const apiBase = (COMMERCE_CONFIG.AUTO_PAY_API_BASE || '').replace(/\/+$/, '');
     const qrPanel = document.getElementById('pay-qr-panel');
@@ -643,118 +683,61 @@ export class LandingStudio {
     if (qrPanel) qrPanel.hidden = false;
     if (qrImg) qrImg.style.display = 'none';
     if (mobileJump) mobileJump.hidden = true;
-    if (qrStatus) qrStatus.textContent = channel === 'alipay' ? '正在生成支付宝 ¥4.99 收款码…' : '正在生成微信支付 ¥4.99 官方收款码…';
+    if (qrStatus) qrStatus.textContent = '正在生成微信支付 ¥4.99 官方收款码…';
 
     try {
-      // 1. 微信通道优先调用微信支付官方 APIv3 (/api/wechat-pay/create-order)
-      if (channel === 'wechat') {
-        try {
-          const wxRes = await fetch(`${apiBase}/api/wechat-pay/create-order`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ channel: 'wechat' }),
-          });
-          if (wxRes.ok) {
-            const wxData = await wxRes.json();
-            if (wxData?.ok && wxData?.codeUrl) {
-              const qrDataUrl = this.renderQrTextToDataUrl(wxData.codeUrl, 240);
-              if (qrImg && qrDataUrl) {
-                qrImg.src = qrDataUrl;
-                qrImg.style.display = 'block';
-              }
-              if (qrStatus) qrStatus.textContent = '请用微信扫码支付 ¥4.99 · 付完 1 秒自动解锁';
-
-              const deadline = Date.now() + (wxData.expiresIn || 300) * 1000;
-              this.pollTimer = setInterval(async () => {
-                if (Date.now() > deadline) {
-                  this.stopPayPolling();
-                  if (errEl) errEl.textContent = '收款码已超时，请重新点击微信支付';
-                  return;
-                }
-                try {
-                  const stRes = await fetch(
-                    `${apiBase}/api/wechat-pay/query-order?outTradeNo=${encodeURIComponent(wxData.outTradeNo)}&sig=${encodeURIComponent(wxData.sig)}`
-                  );
-                  const st = await stRes.json();
-                  if (st?.paid) {
-                    this.stopPayPolling();
-                    await this.handlePaymentSuccess('wechat');
-                  }
-                } catch {}
-              }, 2000);
-              return;
-            }
-            // 若官方 APIv3 已配置但返回业务错误（如签名/参数错误），直接展示真实提示
-            if (wxData && wxData.code && wxData.code !== 'NOT_CONFIGURED') {
-              this.stopPayPolling();
-              if (errEl) errEl.textContent = wxData.message || `微信下单失败 (${wxData.code})`;
-              return;
-            }
-          }
-        } catch {}
-      }
-
-      // 2. 回退到通用扫码网关 (/api/pay-create: 蓝兔/虎皮椒) 或爱发电 ¥4.99 商品页
-      const res = await fetch(`${apiBase}/api/pay-create`, {
+      const wxRes = await fetch(`${apiBase}/api/wechat-pay/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel }),
+        body: JSON.stringify({ channel: 'wechat' }),
       });
-      if (!res.ok) throw new Error(`HTTP_${res.status}`);
-      const data = await res.json();
+      if (!wxRes.ok) throw new Error(`HTTP_${wxRes.status}`);
+      const wxData = await wxRes.json();
 
-      if (!data.ok) {
-        this.stopPayPolling();
-        if (data.code === 'NOT_CONFIGURED') {
-          this.saveFormDraft({ pendingCheckout: true });
-          this.callbacks.onToast?.('正在跳转爱发电 ¥4.99 收银台（支持微信 / 支付宝）…', 2600);
-          window.open(COMMERCE_CONFIG.CN_PAY_URL, '_blank', 'noopener');
-          return;
+      if (wxData?.ok && wxData?.codeUrl) {
+        const qrDataUrl = this.renderQrTextToDataUrl(wxData.codeUrl, 240);
+        if (qrImg && qrDataUrl) {
+          qrImg.src = qrDataUrl;
+          qrImg.style.display = 'block';
         }
-        if (errEl) errEl.textContent = data.message || '暂时无法生成收款码，请使用下方爱发电通道';
+        if (qrStatus) qrStatus.textContent = '请使用微信扫码支付 ¥4.99 · 支付成功后自动直达成品页';
+
+        const deadline = Date.now() + (wxData.expiresIn || 300) * 1000;
+        this.pollTimer = setInterval(async () => {
+          if (Date.now() > deadline) {
+            this.stopPayPolling();
+            if (errEl) errEl.textContent = '微信收款码已超时，请重新点击「微信支付 ¥4.99」';
+            return;
+          }
+          try {
+            const stRes = await fetch(
+              `${apiBase}/api/wechat-pay/query-order?outTradeNo=${encodeURIComponent(wxData.outTradeNo)}&sig=${encodeURIComponent(wxData.sig)}`
+            );
+            const st = await stRes.json();
+            if (st?.paid) {
+              this.stopPayPolling();
+              await this.handlePaymentSuccess('wechat');
+            }
+          } catch {}
+        }, 2500);
         return;
       }
 
-      const qrSrc = data.qrImg || this.renderQrTextToDataUrl(data.codeUrl, 240);
-      if (qrImg && qrSrc) {
-        qrImg.src = qrSrc;
-        qrImg.style.display = 'block';
-      }
-      if (mobileJump && data.codeUrl) {
-        mobileJump.href = data.codeUrl;
-        mobileJump.hidden = false;
-      }
-      if (qrStatus) {
-        qrStatus.textContent =
-          channel === 'alipay'
-            ? '请用支付宝扫码支付 ¥4.99 · 付完 1 秒自动解锁'
-            : '请用微信扫码支付 ¥4.99 · 付完 1 秒自动解锁';
-      }
-
-      // 每 2 秒轮询支付网关核验结果，付完瞬间自动解锁并直接生成贺卡链接！
-      const deadline = Date.now() + (data.expiresIn || 300) * 1000;
-      this.pollTimer = setInterval(async () => {
-        if (Date.now() > deadline) {
-          this.stopPayPolling();
-          if (errEl) errEl.textContent = '收款码已超时，请重新点击扫码支付';
-          return;
+      this.stopPayPolling();
+      if (wxData?.code === 'NOT_CONFIGURED') {
+        if (errEl) {
+          errEl.textContent = `微信支付商户密钥尚未配置完成，请联系客服 ${SUPPORT_EMAIL} 或展开下方使用兑换码解锁`;
         }
-        try {
-          const stRes = await fetch(
-            `${apiBase}/api/pay-status?orderId=${encodeURIComponent(data.orderId)}&channel=${encodeURIComponent(channel)}&sig=${encodeURIComponent(data.sig)}`
-          );
-          const st = await stRes.json();
-          if (st?.paid) {
-            this.stopPayPolling();
-            await this.handlePaymentSuccess(channel);
-          }
-        } catch {}
-      }, 2000);
+        const codeDetails = document.getElementById('pay-code-details');
+        if (codeDetails) codeDetails.open = true;
+        return;
+      }
+      if (errEl) errEl.textContent = wxData?.message || `微信下单失败 (${wxData?.code || 'ERROR'})`;
     } catch {
       this.stopPayPolling();
-      this.saveFormDraft();
-      this.callbacks.onToast?.('正在前往爱发电 ¥4.99 收银台（支持微信 / 支付宝）…', 2600);
-      window.open(COMMERCE_CONFIG.CN_PAY_URL, '_blank', 'noopener');
+      if (errEl) {
+        errEl.textContent = `网络繁忙，未能获取微信收款码，请重试或联系客服 ${SUPPORT_EMAIL}`;
+      }
     }
   }
 
@@ -958,6 +941,21 @@ export class LandingStudio {
     setPh('inp-email-to', 'emailPlaceholder');
     setTxt('btn-send-email', 'emailSendBtn');
     setTxt('btn-open-gmail', 'emailGmailBtn');
+
+    // 客服邮箱展示区 & 客服求助弹窗文案（仅制作页显示）
+    setTxt('ld-footer-help-lbl', 'supportFooterLbl');
+    setTxt('pay-support-lbl', 'supportPayLbl');
+    setTxt('btn-open-support-footer', 'supportBtn');
+    setTxt('btn-open-support-modal', 'supportHelpCenter');
+    setTxt('sup-title', 'supportModalTitle');
+    setTxt('sup-desc', 'supportModalDesc');
+    setTxt('sup-email-lbl', 'supportEmailLabel');
+    setTxt('modal-support-send-btn', 'supportSendEmailBtn');
+    setTxt('sup-tip', 'supportModalTip');
+    document.querySelectorAll('[data-copy-support-email]').forEach((btn) => {
+      btn.textContent = t('supportCopyEmail', lang);
+    });
+    this.updateSupportLinks(lang);
 
     this.updateMsgCounter();
     this.syncUnlockButtons();
@@ -1190,6 +1188,7 @@ export class LandingStudio {
     if (!this.payModal) return;
     const errEl = document.getElementById('pay-error');
     if (errEl) errEl.textContent = '';
+    this.updateSupportLinks(getLang());
     if (this.currency !== 'CNY') {
       this.saveFormDraft({ pendingCheckout: true });
       this.renderPayPalButtons(this.currency);
@@ -1431,19 +1430,30 @@ export class LandingStudio {
       });
     });
 
-    // 页面内扫码支付（付完 1 秒自动解锁） & 跳转外链 / 展开 PayPal 扫码前自动持久化草稿到 localStorage
+    // 中文版微信支付唯一通道（每 2.5 秒轮询 → 付完自动直达成品页） & 跳转外链前自动持久化草稿
     document.getElementById('btn-scan-wechat')?.addEventListener('click', () => {
       this.saveFormDraft({ pendingCheckout: true });
-      this.startInstantQrPay('wechat');
-    });
-    document.getElementById('btn-scan-alipay')?.addEventListener('click', () => {
-      this.saveFormDraft({ pendingCheckout: true });
-      this.startInstantQrPay('alipay');
+      this.startInstantQrPay();
     });
     document.getElementById('btn-qr-cancel')?.addEventListener('click', () => this.stopPayPolling());
     document.getElementById('pay-buy-link')?.addEventListener('click', () => this.saveFormDraft({ pendingCheckout: true }));
     document.getElementById('pay-paypal-details')?.addEventListener('toggle', (e) => {
       if (e.target.open) this.saveFormDraft({ pendingCheckout: true });
+    });
+
+    // 客服求助弹窗与一键复制客服邮箱（unicornjin97@gmail.com）
+    document.getElementById('btn-open-support-footer')?.addEventListener('click', () => this.openSupportModal());
+    document.getElementById('btn-open-support-modal')?.addEventListener('click', () => this.openSupportModal());
+    this.supportModal?.addEventListener('click', (e) => {
+      if (e.target === this.supportModal || e.target.classList.contains('modal-close')) {
+        this.closeSupportModal();
+      }
+    });
+    document.querySelectorAll('[data-copy-support-email]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const uiLang = getLang();
+        await this.copyText(SUPPORT_EMAIL, t('supportCopiedToast', uiLang));
+      });
     });
 
     document.getElementById('btn-verify-code')?.addEventListener('click', () => this.handleVerifyCode());
@@ -1569,12 +1579,13 @@ export class LandingStudio {
       this.callbacks.onPreviewCard?.(latest.msg ? latest : this.lastPayload);
     });
 
-    // Module 6：Email 直接发送信封（支持 EmailJS/API 直发 + 一键系统邮箱 + Gmail 网页版）
+    // Module 6：Email 直接转发贺卡（中英文多段落温馨模板 + 3 手势魔法指引 + 完整 ?card= 链接）
     const sendEmailBtn = document.getElementById('btn-send-email');
     sendEmailBtn?.addEventListener('click', async () => {
       const uiLang = getLang();
+      const shareLang = this.getShareLang();
       const email = document.getElementById('inp-email-to')?.value.trim() || '';
-      if (!isValidEmail(email)) {
+      if (email && !isValidEmail(email)) {
         this.callbacks.onToast?.(t('emailInvalid', uiLang), 2400);
         document.getElementById('inp-email-to')?.focus();
         return;
@@ -1582,6 +1593,20 @@ export class LandingStudio {
       if (!this.lastGeneratedUrl || !this.lastPayload) {
         await this.generateShareLink();
         if (!this.lastGeneratedUrl) return;
+      }
+      if (!email) {
+        // 允许不填收件人邮箱直接唤起默认邮箱客户端（带完整温馨中英文主题与正文）
+        const mailto = buildMailtoUrl({
+          toEmail: '',
+          toName: this.lastPayload.to,
+          fromName: this.lastPayload.from,
+          message: this.lastPayload.msg,
+          cardUrl: this.lastGeneratedUrl,
+          lang: shareLang,
+        });
+        window.location.href = mailto;
+        this.callbacks.onToast?.(t('emailOpenedClient', uiLang), 3200);
+        return;
       }
       sendEmailBtn.disabled = true;
       sendEmailBtn.textContent = t('emailSending', uiLang);
@@ -1592,7 +1617,7 @@ export class LandingStudio {
           fromName: this.lastPayload.from,
           message: this.lastPayload.msg,
           cardUrl: this.lastGeneratedUrl,
-          lang: this.lastPayload.lang,
+          lang: shareLang,
         });
         this.callbacks.onToast?.(
           res.mode === 'mailto' ? t('emailOpenedClient', uiLang) : t('emailSentDirect', uiLang),
@@ -1607,7 +1632,6 @@ export class LandingStudio {
     });
 
     document.getElementById('btn-open-gmail')?.addEventListener('click', () => {
-      const uiLang = getLang();
       if (!this.lastGeneratedUrl || !this.lastPayload) return;
       const email = document.getElementById('inp-email-to')?.value.trim() || '';
       const url = buildGmailUrl({
@@ -1616,7 +1640,7 @@ export class LandingStudio {
         fromName: this.lastPayload.from,
         message: this.lastPayload.msg,
         cardUrl: this.lastGeneratedUrl,
-        lang: this.lastPayload.lang,
+        lang: this.getShareLang(),
       });
       window.open(url, '_blank', 'noopener');
     });
