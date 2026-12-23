@@ -64,6 +64,7 @@ export class LandingStudio {
     this.applyLanguage(getLang());
     this.renderPhotoGrid();
     this.checkAutoUnlockFromUrl();
+    this.bindCrossTabUnlockSync();
     onLangChange((lang) => {
       if (lang === 'zh') {
         this.currency = 'CNY';
@@ -75,6 +76,28 @@ export class LandingStudio {
     });
   }
 
+  /**
+   * 跨标签页实时同步解锁状态：
+   * 买家在原标签页点击 Ko-fi 去新标签页付款，并在新标签页点回跳链接解锁后，
+   * 原标签页监听 storage 事件立即同步为已解锁、关闭弹窗并滚动到生成按钮！
+   */
+  bindCrossTabUnlockSync() {
+    window.addEventListener('storage', (e) => {
+      const key = COMMERCE_CONFIG.UNLOCK_STORAGE_KEY || 'xmas_card_unlocked';
+      const legacyKey = COMMERCE_CONFIG.LEGACY_UNLOCK_STORAGE_KEY || 'starlit-xmas-commerce-unlocked-v1';
+      if (e.key !== key && e.key !== legacyKey) return;
+      if (e.newValue === 'true' || e.newValue === '1') {
+        if (this.unlocked) return;
+        this.unlocked = true;
+        this.clearPendingCheckoutFlag();
+        this.syncUnlockButtons();
+        this.closePayModal();
+        this.callbacks.onToast?.(t('payUnlockRestoredToast', getLang()), 4200);
+        document.getElementById('btn-generate-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }
+
   scheduleDraftSave() {
     clearTimeout(this.draftSaveTimer);
     this.draftSaveTimer = setTimeout(() => {
@@ -83,14 +106,16 @@ export class LandingStudio {
   }
 
   /**
-   * 付款前自动持久化保存草稿到 localStorage（含全部文字、场景、音乐与已上传 Cloudinary 的 12 张照片短路径）：
-   * 买家跳转 Gumroad / Stripe / Ko-fi / PayPal / 爱发电付款返回或刷新页面后 100% 还原，绝不丢失已填内容！
+   * 付款前强制持久化保存草稿到 localStorage['xmas_card_draft_v1']：
+   * 包含 To/From/Message/邮戳/顶部标题/主题/特效/音乐/语言 以及 12 张照片短路径与配文，
+   * 买家从 Ko-fi / Stripe / 爱发电跳回或刷新页面后 100% 自动恢复！
    */
   saveFormDraft({ pendingCheckout = false } = {}) {
     try {
       const data = this.readFormData();
+      const draftKey = COMMERCE_CONFIG.DRAFT_STORAGE_KEY || 'xmas_card_draft_v1';
       localStorage.setItem(
-        'starlit-xmas-checkout-draft-v2',
+        draftKey,
         JSON.stringify({
           to: data.to,
           from: data.from,
@@ -102,6 +127,7 @@ export class LandingStudio {
           lang: data.lang,
           theme: data.theme,
           photoTokens: data.photoTokens || [],
+          photoTitles: (data.photos || []).slice(0, 12).map((p) => String(p?.title || '')),
           pendingCheckout: Boolean(pendingCheckout),
           savedAt: Date.now(),
         })
@@ -111,22 +137,25 @@ export class LandingStudio {
 
   clearPendingCheckoutFlag() {
     try {
-      const raw = localStorage.getItem('starlit-xmas-checkout-draft-v2');
+      const draftKey = COMMERCE_CONFIG.DRAFT_STORAGE_KEY || 'xmas_card_draft_v1';
+      const raw = localStorage.getItem(draftKey);
       if (!raw) return;
       const d = JSON.parse(raw);
       if (d.pendingCheckout) {
         d.pendingCheckout = false;
-        localStorage.setItem('starlit-xmas-checkout-draft-v2', JSON.stringify(d));
+        localStorage.setItem(draftKey, JSON.stringify(d));
       }
     } catch {}
   }
 
-  restoreFormDraft() {
+  restoreFormDraft({ silent = false } = {}) {
     try {
+      const draftKey = COMMERCE_CONFIG.DRAFT_STORAGE_KEY || 'xmas_card_draft_v1';
       const raw =
+        localStorage.getItem(draftKey) ||
         localStorage.getItem('starlit-xmas-checkout-draft-v2') ||
         sessionStorage.getItem('starlit-xmas-form-draft-v1');
-      if (!raw) return;
+      if (!raw) return false;
       const d = JSON.parse(raw);
       const setVal = (id, v) => {
         const el = document.getElementById(id);
@@ -148,15 +177,24 @@ export class LandingStudio {
         document.body.dataset.theme = themeId;
         this.callbacks.onThemePreview?.(themeId);
       }
-      if (Array.isArray(d.photoTokens) && d.photoTokens.length) {
-        this.callbacks.restoreDraftPhotos?.(d.photoTokens);
+      if (d.fx) {
+        this.callbacks.onEffectPreview?.(resolveEffectId(d.fx));
       }
-      if (d.pendingCheckout && !this.unlocked && d.msg) {
+      if (Array.isArray(d.photoTokens) && d.photoTokens.length) {
+        this.callbacks.restoreDraftPhotos?.(d.photoTokens, d.photoTitles || []);
+      }
+      const hasAutoUnlockParam = /[?&](unlock|code|checkout_session_id|session_id)=/i.test(location.search);
+      if (!silent && !hasAutoUnlockParam && d.pendingCheckout && !this.unlocked && d.msg) {
         setTimeout(() => {
-          this.callbacks.onToast?.(t('payDraftRestored', getLang()), 3400);
+          if (!this.unlocked) {
+            this.callbacks.onToast?.(t('payDraftRestored', getLang()), 3400);
+          }
         }, 420);
       }
-    } catch {}
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** 智能识别默认币种：中文→¥4.99 CNY；欧洲时区（Europe/*）→€1.99 EUR；北美及其他→$1.99 USD */
@@ -220,23 +258,27 @@ export class LandingStudio {
         setTimeout(() => this.openPayModal(), 160);
       }
 
-      // 通用 ?unlock=<code_token> 自动解锁
+      // 通用 ?unlock=<CODE> 一键回跳自动解锁（兼容 ?lang=en&unlock=... 任意参数组合）：
+      // 1. SHA-256 哈希校验 → 2. 写入 xmas_card_unlocked=true → 3. 恢复草稿文字与 12 张照片
+      // → 4. 立刻 replaceState 清除地址栏 unlock 参数防泄露 → 5. 提示并平滑滚动到生成按钮！
       const token = params.get('unlock') || params.get('code');
       if (!token) return;
       const ok = await verifyAccessCode(token, COMMERCE_CONFIG.VALID_CODE_HASHES);
       if (ok) {
         this.saveUnlockedState();
+        this.restoreFormDraft({ silent: true });
         this.clearPendingCheckoutFlag();
+        this.updateMsgCounter();
         params.delete('unlock');
         params.delete('code');
         const nextQuery = params.toString();
         const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
-        history.replaceState(null, '', cleanUrl);
-        this.callbacks.onToast?.(t('codeSuccess', getLang()), 3600);
-        const draft = this.readFormData();
-        if (draft.msg) {
-          await this.generateShareLink();
-        }
+        window.history.replaceState(null, '', cleanUrl);
+        this.closePayModal();
+        this.callbacks.onToast?.(t('payUnlockRestoredToast', getLang()), 4600);
+        setTimeout(() => {
+          document.getElementById('btn-generate-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 180);
       }
     } catch {}
   }
@@ -265,6 +307,7 @@ export class LandingStudio {
     const saveEl = document.getElementById('pay-save-pill');
     const noteEl = document.getElementById('pay-note');
     const buyLink = document.getElementById('pay-buy-link');
+    const kofiNoteEl = document.getElementById('pay-kofi-note');
     const trustEl = document.getElementById('pay-trust-badges');
     const scanRow = document.getElementById('pay-scan-row');
     const paypalDetails = document.getElementById('pay-paypal-details');
@@ -289,15 +332,23 @@ export class LandingStudio {
 
     if (buyLink) {
       const url =
-        COMMERCE_CONFIG[pricing.payUrlKey]?.trim() ||
-        COMMERCE_CONFIG[pricing.fallbackPayUrlKey]?.trim() ||
-        COMMERCE_CONFIG.EN_PAY_URL ||
-        COMMERCE_CONFIG.USD_PAY_URL;
+        this.currency === 'CNY'
+          ? COMMERCE_CONFIG.CN_PAY_URL
+          : COMMERCE_CONFIG[pricing.payUrlKey]?.trim() ||
+            COMMERCE_CONFIG[pricing.fallbackPayUrlKey]?.trim() ||
+            COMMERCE_CONFIG.EN_PAY_URL?.trim() ||
+            COMMERCE_CONFIG.KOFI_SHOP_URL;
       buyLink.href = url;
       buyLink.textContent = pricing.cta[lang] || pricing.cta.en;
       const useGumroadOverlay = Boolean(COMMERCE_CONFIG.GUMROAD_OVERLAY && /gumroad\.com/i.test(url));
       buyLink.classList.toggle('gumroad-button', useGumroadOverlay);
       if (useGumroadOverlay) this.ensureGumroadOverlayScript();
+    }
+
+    // Ko-fi 主按钮下方回跳引导小字（仅海外模式展示）
+    if (kofiNoteEl) {
+      kofiNoteEl.hidden = this.currency === 'CNY';
+      kofiNoteEl.textContent = t('payKofiSubnote', lang);
     }
 
     // 支付信任图标栏
@@ -309,10 +360,14 @@ export class LandingStudio {
       trustEl.innerHTML = chips.map((c) => `<span class="pay-trust-chip">${esc(c)}</span>`).join('');
     }
 
-    // 海外模式支持直接展开 PayPal 个人收款码（Wang ZeQiang）
-    const hasPaypalQr = Boolean(this.currency !== 'CNY' && COMMERCE_CONFIG.PAYPAL_QR_IMAGE?.trim());
-    if (paypalDetails) paypalDetails.hidden = !hasPaypalQr;
-    if (paypalImg && hasPaypalQr) paypalImg.src = COMMERCE_CONFIG.PAYPAL_QR_IMAGE;
+    // 克制折叠区：海外模式且 SHOW_PAYPAL_QR 开启时展示直接扫码 PayPal 选项（默认折叠，不与 Ko-fi 抢焦点）
+    const showPaypalQr = Boolean(
+      this.currency !== 'CNY' &&
+        COMMERCE_CONFIG.SHOW_PAYPAL_QR !== false &&
+        COMMERCE_CONFIG.PAYPAL_QR_IMAGE?.trim()
+    );
+    if (paypalDetails) paypalDetails.hidden = !showPaypalQr;
+    if (paypalImg && showPaypalQr) paypalImg.src = COMMERCE_CONFIG.PAYPAL_QR_IMAGE;
     if (paypalToggle) paypalToggle.textContent = t('payPaypalToggle', lang);
     if (paypalHint) {
       const fn = t('payPaypalHint', lang);
@@ -421,7 +476,12 @@ export class LandingStudio {
 
   readUnlockedState() {
     try {
-      return localStorage.getItem(COMMERCE_CONFIG.UNLOCK_STORAGE_KEY) === '1';
+      const v = localStorage.getItem(COMMERCE_CONFIG.UNLOCK_STORAGE_KEY || 'xmas_card_unlocked');
+      if (v === 'true' || v === '1') return true;
+      const legacy = localStorage.getItem(
+        COMMERCE_CONFIG.LEGACY_UNLOCK_STORAGE_KEY || 'starlit-xmas-commerce-unlocked-v1'
+      );
+      return legacy === 'true' || legacy === '1';
     } catch {
       return false;
     }
@@ -430,7 +490,11 @@ export class LandingStudio {
   saveUnlockedState() {
     this.unlocked = true;
     try {
-      localStorage.setItem(COMMERCE_CONFIG.UNLOCK_STORAGE_KEY, '1');
+      localStorage.setItem(COMMERCE_CONFIG.UNLOCK_STORAGE_KEY || 'xmas_card_unlocked', 'true');
+      localStorage.setItem(
+        COMMERCE_CONFIG.LEGACY_UNLOCK_STORAGE_KEY || 'starlit-xmas-commerce-unlocked-v1',
+        '1'
+      );
     } catch {}
     this.syncUnlockButtons();
   }

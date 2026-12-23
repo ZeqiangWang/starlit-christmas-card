@@ -388,22 +388,27 @@
             </div>
           </div>
 
-          <a id="pay-buy-link" class="btn-primary pay-buy-btn" href="https://www.lemonsqueezy.com/" target="_blank" rel="noopener">
-            Pay $1.99 · Unlock Instantly
+          <a id="pay-buy-link" class="btn-primary pay-buy-btn" href="https://ko-fi.com/" target="_blank" rel="noopener">
+            Pay $1.99 · Card &amp; PayPal (Ko-fi)
           </a>
+
+          <!-- Ko-fi 付款回跳简洁提示（海外版显示，中文版自动隐藏） -->
+          <p id="pay-kofi-note" class="pay-kofi-note">
+            Supports Visa, Mastercard &amp; PayPal via Ko-fi · Tap the unlock link on the Ko-fi confirmation page to jump straight back.
+          </p>
 
           <!-- 支付信任徽标栏（海外：Visa / Mastercard / Apple Pay / PayPal；国内：微信支付 / 支付宝） -->
           <div id="pay-trust-badges" class="pay-trust-badges" aria-label="Accepted payment methods"></div>
 
-          <!-- 海外 PayPal 个人扫码快捷区（使用你上传的 Wang ZeQiang 收款二维码） -->
+          <!-- 克制折叠项：直接扫码 PayPal 付款（受 commerce.js 中 SHOW_PAYPAL_QR 开关控制，不抢主按钮焦点） -->
           <details id="pay-paypal-details" class="pay-paypal-details" hidden>
-            <summary id="pay-paypal-toggle" class="pay-paypal-toggle">📱 Pay via PayPal QR (Wang ZeQiang)</summary>
+            <summary id="pay-paypal-toggle" class="pay-paypal-toggle">Or scan PayPal QR directly</summary>
             <div class="pay-paypal-body">
               <div class="pay-paypal-qr-wrap">
                 <img id="pay-paypal-qr-img" src="./public/paypal-qr.jpg" alt="PayPal QR Code - Wang ZeQiang" loading="lazy" />
               </div>
               <p id="pay-paypal-hint" class="pay-paypal-hint">
-                Scan with PayPal app to send €1.99 / $1.99, then enter your access code below.
+                Scan with PayPal to pay directly, then contact us or enter your access code below to unlock.
               </p>
             </div>
           </details>

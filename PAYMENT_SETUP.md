@@ -50,13 +50,23 @@
 
 ---
 
-## 方案 C：Ko-fi / PayPal 快速收款（零抽成、即时到账，已内置你的 PayPal 扫码图）
+## 方案 C：Ko-fi 正式主收款（推荐 · 零抽成 + 一键回跳自动解锁 + 可选 PayPal 折叠码）
 
-1. **方式 C1 — 直接使用已内置的 PayPal 个人二维码（零配置立即可用）**：
-   - 你上传的 **Wang ZeQiang PayPal 收款码** 已保存在 `public/paypal-qr.jpg` 并接入海外折扣弹窗的「📱 Or Pay via PayPal QR」折叠区；买家扫码支付 `€1.99 / $1.99` 后，你发送本机 `codes-private-EUR-200.txt` 或 `codes-private-USD-200.txt` 中的任意一个兑换码给对方即可解锁。
-2. **方式 C2 — 绑定 Ko-fi Shop 自动发码**：
-   - 在 [ko-fi.com](https://ko-fi.com/) 开启 Shop，新建数字商品定价 `€1.99` 或 `$1.99`，在购买后自动回复消息中粘贴兑换码或将链接填到 `src/config/commerce.js` 的 `EN_PAY_URL_EUR` / `EN_PAY_URL_USD`。
-   - 所有本地兑换码均采用前端 **SHA-256 哈希核销**（明文仅保存在本机 `codes-private-*.txt`，绝不上传 GitHub）。
+1. **在 Ko-fi 创建商品（仅需 2 分钟）**：
+   - 登录 [ko-fi.com](https://ko-fi.com/) → **Ko-fi Shop → Add Item → Digital Download / Digital Product**。
+   - 售价设为 **`€1.99`** 或 **`$1.99`**（Ko-fi 同时支持 Visa / Mastercard / Apple Pay / PayPal）。
+   - 在商品的 **Thank-You Message / Confirmation Message** 中粘贴以下英文模板（买家付完款点击链接即自动跳回你的网页、恢复草稿与 12 张照片、清除地址栏参数并自动解锁，原标签页也会同步解锁！）：
+     ```text
+     🎄 Thank you for your order! Your Starlit Christmas Card is unlocked.
+
+     ✨ Tap this link to jump straight back with your draft restored & unlocked:
+     https://zeqiangwang.github.io/starlit-christmas-card/?unlock=<你的兑换码>
+
+     (Backup access code if needed: <你的兑换码>)
+     ```
+2. **填入 `src/config/commerce.js`**：
+   - 把 Ko-fi 后台生成的商品链接填到 `KOFI_SHOP_URL`（替换 `'https://ko-fi.com/s/替换成我的Ko-fi商品ID'`）。
+   - 下方折叠的 PayPal 个人收款码（`public/paypal-qr.jpg`）可通过 `SHOW_PAYPAL_QR: true / false` 一键显隐。
 
 ---
 

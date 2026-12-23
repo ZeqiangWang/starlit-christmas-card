@@ -669,14 +669,17 @@ async function init() {
     },
     clearPhotos: () => syncPhotosEverywhere([], true),
     restorePresets: () => syncPhotosEverywhere(getPresetPhotos(), true),
-    restoreDraftPhotos: async (tokens) => {
+    restoreDraftPhotos: async (tokens, titles = []) => {
       if (!Array.isArray(tokens) || !tokens.length) return;
-      // 若当前照片仍是默认示例图且草稿中含云端上传照片，则自动还原草稿中的云端 12 张照片
+      // 若当前照片仍是默认示例图且草稿中含云端上传照片，则自动还原草稿中的云端 12 张照片及配文
       const hasCloudInDraft = tokens.some((tk) => String(tk).startsWith('c:') || String(tk).startsWith('u:'));
       const currentHasCustom = photosList.some((p) => p.kind === 'cloudinary' || p.kind === 'local');
       if (hasCloudInDraft && !currentHasCustom) {
         const hydrated = hydratePhotosFromTokens(tokens);
         if (hydrated && hydrated.length) {
+          hydrated.forEach((p, idx) => {
+            if (titles[idx]) p.title = titles[idx];
+          });
           await syncPhotosEverywhere(hydrated, true);
         }
       }

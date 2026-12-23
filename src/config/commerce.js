@@ -28,44 +28,44 @@ export const COMMERCE_CONFIG = {
   CN_PRICE_NOTE: '一次解锁永久有效 · 含 12 张高清照片与复古火漆二维码信件图',
   CN_PAY_PLATFORM: '立即支付 ¥4.99 解锁（微信 / 支付宝）',
 
-  // ── 2. 欧洲区收款（€1.99 欧元 · 75% OFF · Gumroad / Stripe / Ko-fi / PayPal）──
-  // 替换为你自己的 Gumroad / Stripe Payment Link / Ko-fi 欧元收款链接（留空则回退 EN_PAY_URL）：
-  EN_PAY_URL_EUR: 'https://www.lemonsqueezy.com/',
-  EUR_PAY_URL: 'https://www.lemonsqueezy.com/',
+  // ── 2. 海外默认主收款通道：Ko-fi（支持 Visa / Mastercard / PayPal，零抽成、自动发回跳解锁链接）──
+  // ★★★ 重要：建好 Ko-fi 商品后，把下方链接替换为你自己的真实 Ko-fi Shop 商品链接即可正式收款！★★★
+  KOFI_SHOP_URL: 'https://ko-fi.com/s/替换成我的Ko-fi商品ID',
+
+  // 可选：若后续为欧元/美元分别配置了独立的 Stripe / Gumroad 链接，填入后自动优先使用；留空默认走上方 KOFI_SHOP_URL
+  EN_PAY_URL_EUR: '',
+  EUR_PAY_URL: '',
   EUR_PRICE: '€1.99',
   EUR_ORIGINAL_PRICE: '€7.99',
   EUR_DISCOUNT_BADGE: '75% OFF · Christmas Flash Sale',
   EUR_SAVE_TEXT: 'Save €6.00',
   EUR_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  EUR_PAY_PLATFORM: 'Pay €1.99 · Unlock Now',
+  EUR_PAY_PLATFORM: 'Pay €1.99 via Ko-fi (Card & PayPal)',
 
-  // ── 3. 美元/全球区收款（$1.99 美元 · 75% OFF · Gumroad / Stripe / Ko-fi / PayPal）──
-  // 替换为你自己的 Gumroad / Stripe Payment Link / Ko-fi 美元收款链接（留空则回退 EN_PAY_URL）：
-  EN_PAY_URL_USD: 'https://www.lemonsqueezy.com/',
-  USD_PAY_URL: 'https://www.lemonsqueezy.com/',
+  EN_PAY_URL_USD: '',
+  USD_PAY_URL: '',
   USD_PRICE: '$1.99',
   USD_ORIGINAL_PRICE: '$7.99',
   USD_DISCOUNT_BADGE: '75% OFF · Christmas Flash Sale',
   USD_SAVE_TEXT: 'Save $6.00',
   USD_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  USD_PAY_PLATFORM: 'Pay $1.99 · Unlock Now',
+  USD_PAY_PLATFORM: 'Pay $1.99 via Ko-fi (Card & PayPal)',
 
-  // 通用海外收款链接兜底（若欧元和美元共用同一个 Gumroad / Ko-fi 链接，只需填这里即可）
-  EN_PAY_URL: 'https://www.lemonsqueezy.com/',
+  // 通用海外收款链接兜底（默认与 KOFI_SHOP_URL 保持一致）
+  EN_PAY_URL: '',
   EN_PRICE: '$1.99',
   EN_ORIGINAL_PRICE: '$7.99',
   EN_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  EN_PAY_PLATFORM: 'Pay $1.99 · Unlock Now',
+  EN_PAY_PLATFORM: 'Pay $1.99 via Ko-fi (Card & PayPal)',
 
-  // ── 4. 海外免后端核销扩展配置（Gumroad License Key / PayPal 扫码）────────
-  // 填入 Gumroad 商品的 Product ID（在 Gumroad 商品后台 Share / Content 中查看）后，
-  // 买家输入 Gumroad 自动发放的 License Key 将通过 /api/verify-gumroad 实时核销：
-  GUMROAD_PRODUCT_ID: '',
-  // 设为 true 时，若购买链接是 gumroad.com 链接，则以弹窗 Overlay 结账减少跳出率：
-  GUMROAD_OVERLAY: false,
-  // 海外 PayPal 个人收款码图片（已内置你上传的 Wang ZeQiang 收款码，留空可隐藏）
+  // ── 4. 海外免后端核销扩展配置（Ko-fi / PayPal 折叠扫码 / 可选 Gumroad）────
+  // 布尔开关：控制是否在海外弹窗下方显示克制的「直接扫码 PayPal 付款」折叠区（true 显示 / false 一键隐藏）
+  SHOW_PAYPAL_QR: true,
   PAYPAL_QR_IMAGE: './public/paypal-qr.jpg',
   PAYPAL_RECIPIENT_NAME: 'Wang ZeQiang',
+  // 可选 Gumroad 核销（若启用 Gumroad，填入商品 Product ID 即可通过 /api/verify-gumroad 实时验码）：
+  GUMROAD_PRODUCT_ID: '',
+  GUMROAD_OVERLAY: false,
 
   // 统一三币种圣诞限时折扣定价表（供解锁弹窗自适应展示与 EUR/USD 自由切换）
   PRICING: {
@@ -122,10 +122,10 @@ export const COMMERCE_CONFIG = {
       fallbackPayUrlKey: 'EUR_PAY_URL',
       noteKey: 'EUR_PRICE_NOTE',
       cta: {
-        en: 'Pay €1.99 · Unlock Instantly',
-        zh: '支付 €1.99 立即解锁',
-        fr: 'Payer 1,99 € · Débloquer',
-        es: 'Pagar 1,99 € · Desbloquear',
+        en: 'Pay €1.99 · Card & PayPal (Ko-fi)',
+        zh: '支付 €1.99 · Ko-fi 结账（银行卡 / PayPal）',
+        fr: 'Payer 1,99 € · Carte & PayPal (Ko-fi)',
+        es: 'Pagar 1,99 € · Tarjeta y PayPal (Ko-fi)',
       },
       methods: {
         en: 'Visa · Mastercard · Apple Pay · PayPal',
@@ -155,10 +155,10 @@ export const COMMERCE_CONFIG = {
       fallbackPayUrlKey: 'USD_PAY_URL',
       noteKey: 'USD_PRICE_NOTE',
       cta: {
-        en: 'Pay $1.99 · Unlock Instantly',
-        zh: '支付 $1.99 立即解锁',
-        fr: 'Payer 1,99 $ · Débloquer',
-        es: 'Pagar $1.99 · Desbloquear',
+        en: 'Pay $1.99 · Card & PayPal (Ko-fi)',
+        zh: '支付 $1.99 · Ko-fi 结账（银行卡 / PayPal）',
+        fr: 'Payer 1,99 $ · Carte & PayPal (Ko-fi)',
+        es: 'Pagar $1.99 · Tarjeta y PayPal (Ko-fi)',
       },
       methods: {
         en: 'Visa · Mastercard · Apple Pay · PayPal',
@@ -169,8 +169,10 @@ export const COMMERCE_CONFIG = {
     },
   },
 
-  // 解锁状态本地持久化 Key
-  UNLOCK_STORAGE_KEY: 'starlit-xmas-commerce-unlocked-v1',
+  // 解锁状态与付款草稿本地持久化 Key（同时向下兼容旧版 Key，已解锁老买家不受影响）
+  UNLOCK_STORAGE_KEY: 'xmas_card_unlocked',
+  LEGACY_UNLOCK_STORAGE_KEY: 'starlit-xmas-commerce-unlocked-v1',
+  DRAFT_STORAGE_KEY: 'xmas_card_draft_v1',
 
   /**
    * 微信/支付宝「页面内扫码 → 付完 1 秒自动解锁」后端 API 地址（部署到 Vercel 后自动免费获得！）
@@ -200,6 +202,7 @@ export const COMMERCE_CONFIG = {
    *   powershell -ExecutionPolicy Bypass -File .\scripts\generate-codes.ps1 -Count 100
    */
   VALID_CODE_HASHES: [
+    '27ef9feb4df6f26650696bc418c5d278a9cb8426c4d4e33055c3f55b9348caac',
     '358def33cd68875e5804bc40261661d662986cd2f9790983312a6ec194fa33b0',
     '65f9221775381730b7b09b9c790c9c5518c05d08d863cc399713a97e947ada6d',
     'c18549546b25776d69f1286daa40ca38b599cd3ba2f457c4b247e6105cb4f39d',
