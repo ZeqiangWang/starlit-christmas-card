@@ -360,13 +360,16 @@ export class LandingStudio {
       trustEl.innerHTML = chips.map((c) => `<span class="pay-trust-chip">${esc(c)}</span>`).join('');
     }
 
-    // 克制折叠区：海外模式且 SHOW_PAYPAL_QR 开启时展示直接扫码 PayPal 选项（默认折叠，不与 Ko-fi 抢焦点）
+    // 直接展示区：海外模式且 SHOW_PAYPAL_QR 开启时默认展开显示 PayPal 收款二维码，用户打开弹窗即可直接扫码
     const showPaypalQr = Boolean(
       this.currency !== 'CNY' &&
         COMMERCE_CONFIG.SHOW_PAYPAL_QR !== false &&
         COMMERCE_CONFIG.PAYPAL_QR_IMAGE?.trim()
     );
-    if (paypalDetails) paypalDetails.hidden = !showPaypalQr;
+    if (paypalDetails) {
+      paypalDetails.hidden = !showPaypalQr;
+      if (showPaypalQr) paypalDetails.open = true;
+    }
     if (paypalImg && showPaypalQr) paypalImg.src = COMMERCE_CONFIG.PAYPAL_QR_IMAGE;
     if (paypalToggle) paypalToggle.textContent = t('payPaypalToggle', lang);
     if (paypalHint) {
@@ -996,8 +999,10 @@ export class LandingStudio {
     if (!this.payModal) return;
     const errEl = document.getElementById('pay-error');
     if (errEl) errEl.textContent = '';
+    if (this.currency !== 'CNY') {
+      this.saveFormDraft({ pendingCheckout: true });
+    }
     this.payModal.classList.add('open');
-    setTimeout(() => document.getElementById('inp-access-code')?.focus(), 120);
   }
 
   closePayModal() {

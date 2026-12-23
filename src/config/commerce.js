@@ -28,43 +28,45 @@ export const COMMERCE_CONFIG = {
   CN_PRICE_NOTE: '一次解锁永久有效 · 含 12 张高清照片与复古火漆二维码信件图',
   CN_PAY_PLATFORM: '立即支付 ¥4.99 解锁（微信 / 支付宝）',
 
-  // ── 2. 海外默认主收款通道：Ko-fi（支持 Visa / Mastercard / PayPal，零抽成、自动发回跳解锁链接）──
-  // 已绑定正式上线的 Ko-fi Shop 数字商品链接（付款后自动回跳并解锁草稿）：
+  // ── 2. 海外默认主收款通道：Gumroad 直达结账（?wanted=true 跳过商品页，直接输入 Visa/Mastercard 卡号、Apple Pay 或 PayPal）──
+  // 备选 Ko-fi 商品直链（保留作备用兜底）：
   KOFI_SHOP_URL: 'https://ko-fi.com/s/de259a4335',
 
-  // 可选：若后续为欧元/美元分别配置了独立的 Stripe / Gumroad 链接，填入后自动优先使用；留空默认走上方 KOFI_SHOP_URL
-  EN_PAY_URL_EUR: '',
-  EUR_PAY_URL: '',
+  // 已绑定正式上架的 Gumroad 直达结账链接（?wanted=true 直达输卡号/PayPal 结账页，付款后支持一键回跳或 License Key 实时核销）：
+  EN_PAY_URL_EUR: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
+  EUR_PAY_URL: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
   EUR_PRICE: '€1.99',
   EUR_ORIGINAL_PRICE: '€7.99',
   EUR_DISCOUNT_BADGE: '75% OFF · Christmas Flash Sale',
   EUR_SAVE_TEXT: 'Save €6.00',
   EUR_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  EUR_PAY_PLATFORM: 'Pay €1.99 via Ko-fi (Card & PayPal)',
+  EUR_PAY_PLATFORM: 'Pay €1.99 · Visa / Card & PayPal',
 
-  EN_PAY_URL_USD: '',
-  USD_PAY_URL: '',
+  EN_PAY_URL_USD: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
+  USD_PAY_URL: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
   USD_PRICE: '$1.99',
   USD_ORIGINAL_PRICE: '$7.99',
   USD_DISCOUNT_BADGE: '75% OFF · Christmas Flash Sale',
   USD_SAVE_TEXT: 'Save $6.00',
   USD_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  USD_PAY_PLATFORM: 'Pay $1.99 via Ko-fi (Card & PayPal)',
+  USD_PAY_PLATFORM: 'Pay $1.99 · Visa / Card & PayPal',
 
-  // 通用海外收款链接兜底（默认与 KOFI_SHOP_URL 保持一致）
-  EN_PAY_URL: '',
+  // 通用海外收款链接兜底
+  EN_PAY_URL: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
   EN_PRICE: '$1.99',
   EN_ORIGINAL_PRICE: '$7.99',
   EN_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  EN_PAY_PLATFORM: 'Pay $1.99 via Ko-fi (Card & PayPal)',
+  EN_PAY_PLATFORM: 'Pay $1.99 · Visa / Card & PayPal',
 
   // ── 4. 海外免后端核销扩展配置（Ko-fi / PayPal 折叠扫码 / 可选 Gumroad）────
   // 布尔开关：控制是否在海外弹窗下方显示克制的「直接扫码 PayPal 付款」折叠区（true 显示 / false 一键隐藏）
   SHOW_PAYPAL_QR: true,
   PAYPAL_QR_IMAGE: './public/paypal-qr.jpg',
   PAYPAL_RECIPIENT_NAME: 'Wang ZeQiang',
-  // 可选 Gumroad 核销（若启用 Gumroad，填入商品 Product ID 即可通过 /api/verify-gumroad 实时验码）：
-  GUMROAD_PRODUCT_ID: '',
+  // 可选 Gumroad 核销（已绑定你的 Gumroad 商品 Product ID，Publish 上架后在上方填入 ?wanted=true 直达结账链即可同时支持 Visa/Mastercard/Apple Pay 与一客一码实时验码）：
+  // 直达卡号/PayPal结账页（Gumroad 点 Publish 上架后填入 EN_PAY_URL_EUR / EN_PAY_URL_USD）：
+  // https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true
+  GUMROAD_PRODUCT_ID: 'rSoDCy1_MP1gv4e5pfqkug==',
   GUMROAD_OVERLAY: false,
 
   // 统一三币种圣诞限时折扣定价表（供解锁弹窗自适应展示与 EUR/USD 自由切换）
@@ -122,10 +124,10 @@ export const COMMERCE_CONFIG = {
       fallbackPayUrlKey: 'EUR_PAY_URL',
       noteKey: 'EUR_PRICE_NOTE',
       cta: {
-        en: 'Pay €1.99 · Card & PayPal (Ko-fi)',
-        zh: '支付 €1.99 · Ko-fi 结账（银行卡 / PayPal）',
-        fr: 'Payer 1,99 € · Carte & PayPal (Ko-fi)',
-        es: 'Pagar 1,99 € · Tarjeta y PayPal (Ko-fi)',
+        en: 'Pay €1.99 · Visa / Card & PayPal',
+        zh: '支付 €1.99 · Visa 银行卡 / PayPal 直连结账',
+        fr: 'Payer 1,99 € · Visa / Carte & PayPal',
+        es: 'Pagar 1,99 € · Visa / Tarjeta y PayPal',
       },
       methods: {
         en: 'Visa · Mastercard · Apple Pay · PayPal',
@@ -155,10 +157,10 @@ export const COMMERCE_CONFIG = {
       fallbackPayUrlKey: 'USD_PAY_URL',
       noteKey: 'USD_PRICE_NOTE',
       cta: {
-        en: 'Pay $1.99 · Card & PayPal (Ko-fi)',
-        zh: '支付 $1.99 · Ko-fi 结账（银行卡 / PayPal）',
-        fr: 'Payer 1,99 $ · Carte & PayPal (Ko-fi)',
-        es: 'Pagar $1.99 · Tarjeta y PayPal (Ko-fi)',
+        en: 'Pay $1.99 · Visa / Card & PayPal',
+        zh: '支付 $1.99 · Visa 银行卡 / PayPal 直连结账',
+        fr: 'Payer 1,99 $ · Visa / Carte & PayPal',
+        es: 'Pagar $1.99 · Visa / Tarjeta y PayPal',
       },
       methods: {
         en: 'Visa · Mastercard · Apple Pay · PayPal',
