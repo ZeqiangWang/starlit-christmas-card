@@ -669,6 +669,18 @@ async function init() {
     },
     clearPhotos: () => syncPhotosEverywhere([], true),
     restorePresets: () => syncPhotosEverywhere(getPresetPhotos(), true),
+    restoreDraftPhotos: async (tokens) => {
+      if (!Array.isArray(tokens) || !tokens.length) return;
+      // 若当前照片仍是默认示例图且草稿中含云端上传照片，则自动还原草稿中的云端 12 张照片
+      const hasCloudInDraft = tokens.some((tk) => String(tk).startsWith('c:') || String(tk).startsWith('u:'));
+      const currentHasCustom = photosList.some((p) => p.kind === 'cloudinary' || p.kind === 'local');
+      if (hasCloudInDraft && !currentHasCustom) {
+        const hydrated = hydratePhotosFromTokens(tokens);
+        if (hydrated && hydrated.length) {
+          await syncPhotosEverywhere(hydrated, true);
+        }
+      }
+    },
   });
 
   gestures = new GestureController({

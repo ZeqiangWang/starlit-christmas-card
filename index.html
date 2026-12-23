@@ -337,28 +337,38 @@
       </div>
     </main>
 
-    <!-- 付费解锁弹窗（支持 ¥4.99 CNY / €1.99 EUR / $1.99 USD 三币种切换 + SHA-256 卡密验证） -->
+    <!-- 付费解锁弹窗（三币种圣诞限时折扣卡片 · 支持 Gumroad / Stripe / Ko-fi / PayPal / 爱发电与 SHA-256 核销） -->
     <div id="modal-unlock" class="modal-backdrop">
       <div class="modal-panel unlock-panel">
         <div class="modal-head">
           <h3 id="pay-title">Unlock Your Personal Link</h3>
           <button type="button" class="modal-close" aria-label="Close">×</button>
         </div>
-        <p id="pay-desc" class="pay-desc"></p>
 
-        <!-- 三币种快速切换：人民币 ¥4.99 / 欧元 €1.99 / 美元 $1.99 -->
-        <div class="pay-currency-tabs" role="tablist" aria-label="Currency">
-          <button type="button" class="pay-curr-tab" data-currency="CNY">¥4.99 人民币</button>
-          <button type="button" class="pay-curr-tab" data-currency="EUR">€1.99 EUR</button>
-          <button type="button" class="pay-curr-tab active" data-currency="USD">$1.99 USD</button>
-        </div>
+        <div class="pay-price-card flash-sale-card">
+          <!-- 顶部流光圣诞限时折扣徽标 + 右上角海外 EUR/USD 币种切换胶囊 -->
+          <div class="pay-card-top">
+            <span id="pay-flash-badge" class="pay-flash-badge">🎄 LIMITED CHRISTMAS OFFER · 75% OFF</span>
+            <div id="pay-overseas-switcher" class="pay-curr-mini" role="tablist" aria-label="Currency">
+              <button type="button" class="pay-curr-tab" data-currency="EUR">EUR €</button>
+              <button type="button" class="pay-curr-tab active" data-currency="USD">USD $</button>
+            </div>
+          </div>
 
-        <div class="pay-price-card">
+          <!-- 划线原价 + 大号流光现价 + 节省标签 -->
           <div class="pay-price-row">
+            <span id="pay-orig-price" class="pay-orig">$7.99</span>
             <span id="pay-price" class="pay-price">$1.99</span>
-            <span id="pay-orig-price" class="pay-orig">$5.99</span>
+            <span id="pay-save-pill" class="pay-save-pill">Save $6.00</span>
           </div>
           <p id="pay-note" class="pay-note"></p>
+
+          <!-- 3 行极简对勾价值清单 -->
+          <ul class="pay-perks" aria-label="Included features">
+            <li id="pay-perk-1">✓ Personal Wax-Sealed Card &amp; QR Letter</li>
+            <li id="pay-perk-2">✓ Up to 12 HD Photos &amp; Gesture Magic</li>
+            <li id="pay-perk-3">✓ One-time Payment · Permanent Link</li>
+          </ul>
 
           <!-- 国内扫码付完 1 秒自动解锁（部署 Vercel 并配好蓝兔/虎皮椒密钥后生效，未配时优雅跳转爱发电） -->
           <div id="pay-scan-row" class="pay-scan-row" hidden>
@@ -379,18 +389,33 @@
           </div>
 
           <a id="pay-buy-link" class="btn-primary pay-buy-btn" href="https://www.lemonsqueezy.com/" target="_blank" rel="noopener">
-            Pay $1.99 · Get Access Code
+            Pay $1.99 · Unlock Instantly
           </a>
-          <div id="pay-methods" class="pay-methods">Apple Pay · Google Pay · Card · Instant Unlock</div>
+
+          <!-- 支付信任徽标栏（海外：Visa / Mastercard / Apple Pay / PayPal；国内：微信支付 / 支付宝） -->
+          <div id="pay-trust-badges" class="pay-trust-badges" aria-label="Accepted payment methods"></div>
+
+          <!-- 海外 PayPal 个人扫码快捷区（使用你上传的 Wang ZeQiang 收款二维码） -->
+          <details id="pay-paypal-details" class="pay-paypal-details" hidden>
+            <summary id="pay-paypal-toggle" class="pay-paypal-toggle">📱 Pay via PayPal QR (Wang ZeQiang)</summary>
+            <div class="pay-paypal-body">
+              <div class="pay-paypal-qr-wrap">
+                <img id="pay-paypal-qr-img" src="./public/paypal-qr.jpg" alt="PayPal QR Code - Wang ZeQiang" loading="lazy" />
+              </div>
+              <p id="pay-paypal-hint" class="pay-paypal-hint">
+                Scan with PayPal app to send €1.99 / $1.99, then enter your access code below.
+              </p>
+            </div>
+          </details>
         </div>
 
         <div class="pay-divider"></div>
 
         <div class="pay-code-box">
-          <label id="pay-code-lbl" for="inp-access-code">Have an access code?</label>
+          <label id="pay-code-lbl" for="inp-access-code">Have an access code or License Key?</label>
           <div class="pay-code-row">
-            <input id="inp-access-code" type="text" placeholder="Enter access code" autocomplete="off" />
-            <button type="button" id="btn-verify-code" class="btn-primary">Unlock Link</button>
+            <input id="inp-access-code" type="text" placeholder="Enter access code or Gumroad license key" autocomplete="off" />
+            <button type="button" id="btn-verify-code" class="btn-primary">Unlock</button>
           </div>
           <div id="pay-error" class="pay-error" role="alert"></div>
         </div>

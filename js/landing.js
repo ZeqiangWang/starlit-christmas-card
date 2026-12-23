@@ -55,6 +55,7 @@ export class LandingStudio {
     this.lastPoster = null;
     this.posterSeq = 0;
     this.posterDebounceTimer = null;
+    this.draftSaveTimer = null;
     this.inviteBtnResetTimer = null;
     this.pollTimer = null;
 
@@ -64,7 +65,9 @@ export class LandingStudio {
     this.renderPhotoGrid();
     this.checkAutoUnlockFromUrl();
     onLangChange((lang) => {
-      if (!this.currencyUserTouched) {
+      if (lang === 'zh') {
+        this.currency = 'CNY';
+      } else if (this.currency === 'CNY' || !this.currencyUserTouched) {
         this.currency = this.detectDefaultCurrency(lang);
       }
       this.applyLanguage(lang);
@@ -72,12 +75,22 @@ export class LandingStudio {
     });
   }
 
-  /** 跳转到外部收款页前自动暂存表单草稿，付完款跳回自动还原内容并直接出链！ */
-  saveFormDraft() {
+  scheduleDraftSave() {
+    clearTimeout(this.draftSaveTimer);
+    this.draftSaveTimer = setTimeout(() => {
+      this.saveFormDraft({ pendingCheckout: false });
+    }, 260);
+  }
+
+  /**
+   * 付款前自动持久化保存草稿到 localStorage（含全部文字、场景、音乐与已上传 Cloudinary 的 12 张照片短路径）：
+   * 买家跳转 Gumroad / Stripe / Ko-fi / PayPal / 爱发电付款返回或刷新页面后 100% 还原，绝不丢失已填内容！
+   */
+  saveFormDraft({ pendingCheckout = false } = {}) {
     try {
       const data = this.readFormData();
-      sessionStorage.setItem(
-        'starlit-xmas-form-draft-v1',
+      localStorage.setItem(
+        'starlit-xmas-checkout-draft-v2',
         JSON.stringify({
           to: data.to,
           from: data.from,
@@ -88,19 +101,36 @@ export class LandingStudio {
           bgm: data.bgm,
           lang: data.lang,
           theme: data.theme,
+          photoTokens: data.photoTokens || [],
+          pendingCheckout: Boolean(pendingCheckout),
+          savedAt: Date.now(),
         })
       );
     } catch {}
   }
 
+  clearPendingCheckoutFlag() {
+    try {
+      const raw = localStorage.getItem('starlit-xmas-checkout-draft-v2');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d.pendingCheckout) {
+        d.pendingCheckout = false;
+        localStorage.setItem('starlit-xmas-checkout-draft-v2', JSON.stringify(d));
+      }
+    } catch {}
+  }
+
   restoreFormDraft() {
     try {
-      const raw = sessionStorage.getItem('starlit-xmas-form-draft-v1');
+      const raw =
+        localStorage.getItem('starlit-xmas-checkout-draft-v2') ||
+        sessionStorage.getItem('starlit-xmas-form-draft-v1');
       if (!raw) return;
       const d = JSON.parse(raw);
       const setVal = (id, v) => {
         const el = document.getElementById(id);
-        if (el && v) el.value = v;
+        if (el && v !== undefined && v !== null && v !== '') el.value = v;
       };
       setVal('inp-to', d.to);
       setVal('inp-from', d.from);
@@ -111,40 +141,98 @@ export class LandingStudio {
       setVal('inp-bgm-style', d.bgm);
       setVal('inp-card-lang', d.lang);
       if (d.theme) {
+        const themeId = resolveThemeId(d.theme);
         document.querySelectorAll('.ld-theme-btn').forEach((b) => {
-          b.classList.toggle('active', b.dataset.theme === d.theme);
+          b.classList.toggle('active', b.dataset.theme === themeId);
         });
+        document.body.dataset.theme = themeId;
+        this.callbacks.onThemePreview?.(themeId);
+      }
+      if (Array.isArray(d.photoTokens) && d.photoTokens.length) {
+        this.callbacks.restoreDraftPhotos?.(d.photoTokens);
+      }
+      if (d.pendingCheckout && !this.unlocked && d.msg) {
+        setTimeout(() => {
+          this.callbacks.onToast?.(t('payDraftRestored', getLang()), 3400);
+        }, 420);
       }
     } catch {}
   }
 
-  /** 智能识别默认币种：中文→¥4.99 CNY；法/西或欧洲时区→€1.99 EUR；其余→$1.99 USD */
+  /** 智能识别默认币种：中文→¥4.99 CNY；欧洲时区（Europe/*）→€1.99 EUR；北美及其他→$1.99 USD */
   detectDefaultCurrency(lang) {
     if (lang === 'zh') return 'CNY';
-    if (lang === 'fr' || lang === 'es') return 'EUR';
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
       if (tz.startsWith('Europe/')) return 'EUR';
     } catch {}
+    if (lang === 'fr' || lang === 'es') return 'EUR';
     return 'USD';
   }
 
-  /** 付款成功跳回自动免输码解锁：支持 ?unlock=<有效卡密>（验证 SHA-256 后立即清除地址栏参数） */
+  /** 动态加载 Gumroad Overlay 脚本（仅当配置了 GUMROAD_OVERLAY: true 且使用 gumroad.com 链接时） */
+  ensureGumroadOverlayScript() {
+    if (document.getElementById('gumroad-overlay-script')) return;
+    const s = document.createElement('script');
+    s.id = 'gumroad-overlay-script';
+    s.src = 'https://gumroad.com/js/gumroad.js';
+    s.async = true;
+    document.head.appendChild(s);
+  }
+
+  /**
+   * 付款成功自动跳回免输码解锁：
+   * 1. Stripe Payment Link 回跳：?checkout_session_id=cs_...（经 /api/verify-stripe 服务端验单）
+   * 2. 通用卡密回跳：?unlock=<有效卡密>（验证 SHA-256 后立即清除地址栏参数）
+   */
   async checkAutoUnlockFromUrl() {
     try {
       const params = new URLSearchParams(location.search);
+      const apiBase = (COMMERCE_CONFIG.AUTO_PAY_API_BASE || '').replace(/\/+$/, '');
+
+      // 方案 B：Stripe Payment Link 付款后自动回跳验证
+      const stripeSession = params.get('checkout_session_id') || params.get('session_id');
+      if (stripeSession) {
+        try {
+          const stRes = await fetch(`${apiBase}/api/verify-stripe?session_id=${encodeURIComponent(stripeSession)}`);
+          const stData = await stRes.json();
+          if (stData?.paid) {
+            this.saveUnlockedState();
+            this.clearPendingCheckoutFlag();
+            params.delete('checkout_session_id');
+            params.delete('session_id');
+            const nextQuery = params.toString();
+            const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
+            history.replaceState(null, '', cleanUrl);
+            this.callbacks.onToast?.(t('payStripeSuccess', getLang()), 3800);
+            const draft = this.readFormData();
+            if (draft.msg) {
+              await this.generateShareLink();
+            }
+            return;
+          }
+        } catch (err) {
+          console.warn('[stripe] auto-verify skipped:', err);
+        }
+      }
+
+      if (params.get('preview_pay') === '1') {
+        setTimeout(() => this.openPayModal(), 160);
+      }
+
+      // 通用 ?unlock=<code_token> 自动解锁
       const token = params.get('unlock') || params.get('code');
       if (!token) return;
       const ok = await verifyAccessCode(token, COMMERCE_CONFIG.VALID_CODE_HASHES);
       if (ok) {
         this.saveUnlockedState();
+        this.clearPendingCheckoutFlag();
         params.delete('unlock');
         params.delete('code');
         const nextQuery = params.toString();
         const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
         history.replaceState(null, '', cleanUrl);
         this.callbacks.onToast?.(t('codeSuccess', getLang()), 3600);
-        // 若跳回时已恢复草稿文案，直接自动生成专属链接与信件图片！
         const draft = this.readFormData();
         if (draft.msg) {
           await this.generateShareLink();
@@ -154,31 +242,88 @@ export class LandingStudio {
   }
 
   renderPricingCard(lang = getLang()) {
+    // 中文模式锁定人民币，海外模式（EN/FR/ES）在 EUR/USD 间切换
+    if (lang === 'zh') {
+      this.currency = 'CNY';
+    } else if (this.currency === 'CNY') {
+      this.currency = this.detectDefaultCurrency(lang);
+    }
+
     const pricing = COMMERCE_CONFIG.PRICING?.[this.currency] || COMMERCE_CONFIG.PRICING?.USD;
     if (!pricing) return;
+
+    const switcher = document.getElementById('pay-overseas-switcher');
+    if (switcher) switcher.hidden = lang === 'zh' || this.currency === 'CNY';
+
     document.querySelectorAll('.pay-curr-tab').forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.currency === this.currency);
     });
+
+    const badgeEl = document.getElementById('pay-flash-badge');
     const priceEl = document.getElementById('pay-price');
     const origEl = document.getElementById('pay-orig-price');
+    const saveEl = document.getElementById('pay-save-pill');
     const noteEl = document.getElementById('pay-note');
     const buyLink = document.getElementById('pay-buy-link');
-    const methodsEl = document.getElementById('pay-methods');
+    const trustEl = document.getElementById('pay-trust-badges');
     const scanRow = document.getElementById('pay-scan-row');
+    const paypalDetails = document.getElementById('pay-paypal-details');
+    const paypalImg = document.getElementById('pay-paypal-qr-img');
+    const paypalToggle = document.getElementById('pay-paypal-toggle');
+    const paypalHint = document.getElementById('pay-paypal-hint');
 
+    if (badgeEl) badgeEl.textContent = pricing.badge?.[lang] || pricing.badge?.en || '';
     if (priceEl) priceEl.textContent = pricing.price;
     if (origEl) origEl.textContent = pricing.origPrice;
+    if (saveEl) saveEl.textContent = pricing.saveText?.[lang] || pricing.saveText?.en || '';
     if (noteEl) noteEl.textContent = COMMERCE_CONFIG[pricing.noteKey] || '';
+
+    // 价值清单文案
+    const setTxt = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t(key, lang);
+    };
+    setTxt('pay-perk-1', 'payPerk1');
+    setTxt('pay-perk-2', 'payPerk2');
+    setTxt('pay-perk-3', 'payPerk3');
+
     if (buyLink) {
-      buyLink.href = COMMERCE_CONFIG[pricing.payUrlKey] || COMMERCE_CONFIG.USD_PAY_URL;
+      const url =
+        COMMERCE_CONFIG[pricing.payUrlKey]?.trim() ||
+        COMMERCE_CONFIG[pricing.fallbackPayUrlKey]?.trim() ||
+        COMMERCE_CONFIG.EN_PAY_URL ||
+        COMMERCE_CONFIG.USD_PAY_URL;
+      buyLink.href = url;
       buyLink.textContent = pricing.cta[lang] || pricing.cta.en;
+      const useGumroadOverlay = Boolean(COMMERCE_CONFIG.GUMROAD_OVERLAY && /gumroad\.com/i.test(url));
+      buyLink.classList.toggle('gumroad-button', useGumroadOverlay);
+      if (useGumroadOverlay) this.ensureGumroadOverlayScript();
     }
-    if (methodsEl) {
-      methodsEl.textContent = pricing.methods[lang] || pricing.methods.en;
+
+    // 支付信任图标栏
+    if (trustEl) {
+      const chips =
+        this.currency === 'CNY'
+          ? ['💬 微信支付', '💙 支付宝', '⚡ 自动发码']
+          : ['VISA', 'Mastercard', 'Apple Pay', 'PayPal'];
+      trustEl.innerHTML = chips.map((c) => `<span class="pay-trust-chip">${esc(c)}</span>`).join('');
     }
+
+    // 海外模式支持直接展开 PayPal 个人收款码（Wang ZeQiang）
+    const hasPaypalQr = Boolean(this.currency !== 'CNY' && COMMERCE_CONFIG.PAYPAL_QR_IMAGE?.trim());
+    if (paypalDetails) paypalDetails.hidden = !hasPaypalQr;
+    if (paypalImg && hasPaypalQr) paypalImg.src = COMMERCE_CONFIG.PAYPAL_QR_IMAGE;
+    if (paypalToggle) paypalToggle.textContent = t('payPaypalToggle', lang);
+    if (paypalHint) {
+      const fn = t('payPaypalHint', lang);
+      paypalHint.textContent = typeof fn === 'function' ? fn(pricing.price) : String(fn || '');
+    }
+
     // 人民币模式下展示「微信 / 支付宝扫码 1 秒自动解锁」按钮（GitHub Pages 纯静态需配置 AUTO_PAY_API_BASE；Vercel 及自定义域名自带 /api 后端直接生效）
     if (scanRow) {
-      const showScan = this.currency === 'CNY' && Boolean(COMMERCE_CONFIG.AUTO_PAY_API_BASE || !location.hostname.endsWith('.github.io'));
+      const showScan =
+        this.currency === 'CNY' &&
+        Boolean(COMMERCE_CONFIG.AUTO_PAY_API_BASE || !location.hostname.endsWith('.github.io'));
       scanRow.hidden = !showScan;
     }
   }
@@ -709,20 +854,63 @@ export class LandingStudio {
   async handleVerifyCode() {
     const input = document.getElementById('inp-access-code');
     const errEl = document.getElementById('pay-error');
+    const btn = document.getElementById('btn-verify-code');
     const code = input?.value.trim() || '';
     const lang = getLang();
 
-    const ok = await verifyAccessCode(code, COMMERCE_CONFIG.VALID_CODE_HASHES);
-    if (!ok) {
+    if (!code) {
       if (errEl) errEl.textContent = t('codeInvalid', lang);
       return;
     }
 
-    if (errEl) errEl.textContent = '';
-    this.saveUnlockedState();
-    this.closePayModal();
-    this.callbacks.onToast?.(t('codeSuccess', lang), 3200);
-    await this.generateShareLink();
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = t('payVerifying', lang);
+    }
+
+    try {
+      // 1. 优先校验本地 SHA-256 兑换码哈希列表（支持爱发电 / 面包多 / 闲鱼 / Ko-fi / PayPal 卡密，零延迟离线可用）
+      let ok = await verifyAccessCode(code, COMMERCE_CONFIG.VALID_CODE_HASHES);
+
+      // 2. 若未命中本地卡密，且配置了 Gumroad Product ID，则经 Vercel /api/verify-gumroad 实时核销 License Key
+      const gumroadProductId = String(COMMERCE_CONFIG.GUMROAD_PRODUCT_ID || '').trim();
+      if (!ok && gumroadProductId) {
+        try {
+          const apiBase = (COMMERCE_CONFIG.AUTO_PAY_API_BASE || '').replace(/\/+$/, '');
+          const res = await fetch(`${apiBase}/api/verify-gumroad`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              license_key: code,
+              product_id: gumroadProductId,
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.valid) ok = true;
+          }
+        } catch (err) {
+          console.warn('[gumroad] verify fallback:', err);
+        }
+      }
+
+      if (!ok) {
+        if (errEl) errEl.textContent = t('codeInvalid', lang);
+        return;
+      }
+
+      if (errEl) errEl.textContent = '';
+      this.saveUnlockedState();
+      this.clearPendingCheckoutFlag();
+      this.closePayModal();
+      this.callbacks.onToast?.(t('codeSuccess', lang), 3200);
+      await this.generateShareLink();
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t('verifyBtn', getLang());
+      }
+    }
   }
 
   async copyText(str, okMsg) {
@@ -760,14 +948,22 @@ export class LandingStudio {
     document.getElementById('inp-msg')?.addEventListener('input', () => {
       this.updateMsgCounter();
       this.refreshGeneratedLinkIfShown();
+      this.scheduleDraftSave();
+    });
+    ['inp-to', 'inp-from', 'inp-postmark'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', () => this.scheduleDraftSave());
     });
     ['inp-to', 'inp-from', 'inp-postmark', 'inp-header-style', 'inp-card-lang', 'inp-bgm-style'].forEach((id) => {
-      document.getElementById(id)?.addEventListener('change', () => this.refreshGeneratedLinkIfShown());
+      document.getElementById(id)?.addEventListener('change', () => {
+        this.refreshGeneratedLinkIfShown();
+        this.scheduleDraftSave();
+      });
     });
     document.getElementById('inp-effect-style')?.addEventListener('change', (e) => {
       const fx = resolveEffectId(e.target.value);
       this.callbacks.onEffectPreview?.(fx);
       this.refreshGeneratedLinkIfShown();
+      this.scheduleDraftSave();
     });
 
     // 场景祝福一键填充（按所选贺卡语言 EN/ZH/FR/ES 自动匹配地道文案）
@@ -888,11 +1084,20 @@ export class LandingStudio {
       });
     });
 
-    // 页面内扫码支付（付完 1 秒自动解锁） & 跳转外链前自动保存草稿
-    document.getElementById('btn-scan-wechat')?.addEventListener('click', () => this.startInstantQrPay('wechat'));
-    document.getElementById('btn-scan-alipay')?.addEventListener('click', () => this.startInstantQrPay('alipay'));
+    // 页面内扫码支付（付完 1 秒自动解锁） & 跳转外链 / 展开 PayPal 扫码前自动持久化草稿到 localStorage
+    document.getElementById('btn-scan-wechat')?.addEventListener('click', () => {
+      this.saveFormDraft({ pendingCheckout: true });
+      this.startInstantQrPay('wechat');
+    });
+    document.getElementById('btn-scan-alipay')?.addEventListener('click', () => {
+      this.saveFormDraft({ pendingCheckout: true });
+      this.startInstantQrPay('alipay');
+    });
     document.getElementById('btn-qr-cancel')?.addEventListener('click', () => this.stopPayPolling());
-    document.getElementById('pay-buy-link')?.addEventListener('click', () => this.saveFormDraft());
+    document.getElementById('pay-buy-link')?.addEventListener('click', () => this.saveFormDraft({ pendingCheckout: true }));
+    document.getElementById('pay-paypal-details')?.addEventListener('toggle', (e) => {
+      if (e.target.open) this.saveFormDraft({ pendingCheckout: true });
+    });
 
     document.getElementById('btn-verify-code')?.addEventListener('click', () => this.handleVerifyCode());
     document.getElementById('inp-access-code')?.addEventListener('keydown', (e) => {

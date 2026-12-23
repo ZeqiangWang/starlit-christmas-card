@@ -19,47 +19,77 @@ export const COMMERCE_CONFIG = {
   // ★ 部署上线后的正式 HTTPS 域名（末尾不要加斜杠）
   SITE_BASE_URL: 'https://zeqiangwang.github.io/starlit-christmas-card',
 
-  // ── 1. 中国区收款（¥4.99 人民币 · 微信 / 支付宝 · 爱发电官方商品直链）──────
+  // ── 1. 中国区收款（¥4.99 人民币 · 圣诞限时 4.5 折 · 爱发电官方商品直链）──────
   CN_PAY_URL: 'https://ifdian.net/item/ea55966efdd311f1b92a52540083324c',
   CN_PRICE: '¥4.99',
-  CN_ORIGINAL_PRICE: '¥19.9',
-  CN_PRICE_NOTE: '圣诞特惠 · 一次解锁永久有效 · 含 12 张照片与微信/邮件分享',
-  CN_PAY_PLATFORM: '立即支付 ¥4.99 获取兑换码（微信 / 支付宝）',
+  CN_ORIGINAL_PRICE: '¥10.99',
+  CN_DISCOUNT_BADGE: '圣诞限时特惠 · 4.5折',
+  CN_SAVE_TEXT: '立省 ¥6',
+  CN_PRICE_NOTE: '一次解锁永久有效 · 含 12 张高清照片与复古火漆二维码信件图',
+  CN_PAY_PLATFORM: '立即支付 ¥4.99 解锁（微信 / 支付宝）',
 
-  // ── 2. 欧洲区收款（€1.99 欧元 · 银行卡 / Apple Pay / SEPA / PayPal）──
-  // 替换为你自己的 Stripe Payment Link / Lemon Squeezy / Gumroad 欧元收款链接：
+  // ── 2. 欧洲区收款（€1.99 欧元 · 75% OFF · Gumroad / Stripe / Ko-fi / PayPal）──
+  // 替换为你自己的 Gumroad / Stripe Payment Link / Ko-fi 欧元收款链接（留空则回退 EN_PAY_URL）：
+  EN_PAY_URL_EUR: 'https://www.lemonsqueezy.com/',
   EUR_PAY_URL: 'https://www.lemonsqueezy.com/',
   EUR_PRICE: '€1.99',
-  EUR_ORIGINAL_PRICE: '€5.99',
-  EUR_PRICE_NOTE: 'Holiday Launch Offer · One-Time Unlock · Permanent Link',
-  EUR_PAY_PLATFORM: 'Pay €1.99 · Unlock Instantly',
+  EUR_ORIGINAL_PRICE: '€7.99',
+  EUR_DISCOUNT_BADGE: '75% OFF · Christmas Flash Sale',
+  EUR_SAVE_TEXT: 'Save €6.00',
+  EUR_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
+  EUR_PAY_PLATFORM: 'Pay €1.99 · Unlock Now',
 
-  // ── 3. 美元/全球区收款（$1.99 美元 · Card / Apple Pay / Google Pay）──
-  // 替换为你自己的 Stripe Payment Link / Lemon Squeezy / Gumroad 美元收款链接：
+  // ── 3. 美元/全球区收款（$1.99 美元 · 75% OFF · Gumroad / Stripe / Ko-fi / PayPal）──
+  // 替换为你自己的 Gumroad / Stripe Payment Link / Ko-fi 美元收款链接（留空则回退 EN_PAY_URL）：
+  EN_PAY_URL_USD: 'https://www.lemonsqueezy.com/',
   USD_PAY_URL: 'https://www.lemonsqueezy.com/',
   USD_PRICE: '$1.99',
-  USD_ORIGINAL_PRICE: '$5.99',
-  USD_PRICE_NOTE: 'Holiday Launch Offer · One-Time Unlock · Permanent Link',
-  USD_PAY_PLATFORM: 'Pay $1.99 · Unlock Instantly',
+  USD_ORIGINAL_PRICE: '$7.99',
+  USD_DISCOUNT_BADGE: '75% OFF · Christmas Flash Sale',
+  USD_SAVE_TEXT: 'Save $6.00',
+  USD_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
+  USD_PAY_PLATFORM: 'Pay $1.99 · Unlock Now',
 
-  // 兼容旧字段别名
+  // 通用海外收款链接兜底（若欧元和美元共用同一个 Gumroad / Ko-fi 链接，只需填这里即可）
   EN_PAY_URL: 'https://www.lemonsqueezy.com/',
   EN_PRICE: '$1.99',
-  EN_ORIGINAL_PRICE: '$5.99',
-  EN_PRICE_NOTE: 'Holiday Launch Offer · One-Time Unlock · Permanent Link',
-  EN_PAY_PLATFORM: 'Pay $1.99 · Unlock Instantly',
+  EN_ORIGINAL_PRICE: '$7.99',
+  EN_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
+  EN_PAY_PLATFORM: 'Pay $1.99 · Unlock Now',
 
-  // 统一三币种定价表（供解锁弹窗自由切换）
+  // ── 4. 海外免后端核销扩展配置（Gumroad License Key / PayPal 扫码）────────
+  // 填入 Gumroad 商品的 Product ID（在 Gumroad 商品后台 Share / Content 中查看）后，
+  // 买家输入 Gumroad 自动发放的 License Key 将通过 /api/verify-gumroad 实时核销：
+  GUMROAD_PRODUCT_ID: '',
+  // 设为 true 时，若购买链接是 gumroad.com 链接，则以弹窗 Overlay 结账减少跳出率：
+  GUMROAD_OVERLAY: false,
+  // 海外 PayPal 个人收款码图片（已内置你上传的 Wang ZeQiang 收款码，留空可隐藏）
+  PAYPAL_QR_IMAGE: './public/paypal-qr.jpg',
+  PAYPAL_RECIPIENT_NAME: 'Wang ZeQiang',
+
+  // 统一三币种圣诞限时折扣定价表（供解锁弹窗自适应展示与 EUR/USD 自由切换）
   PRICING: {
     CNY: {
       code: 'CNY',
       tabLabel: '¥4.99 人民币',
       price: '¥4.99',
-      origPrice: '¥19.9',
+      origPrice: '¥10.99',
+      badge: {
+        zh: '🎄 圣诞限时特惠 · 4.5折',
+        en: '🎄 Christmas Flash Sale · 55% OFF',
+        fr: '🎄 Offre de Noël · -55%',
+        es: '🎄 Oferta de Navidad · 55% DTO',
+      },
+      saveText: {
+        zh: '立省 ¥6',
+        en: 'Save ¥6',
+        fr: 'Économisez ¥6',
+        es: 'Ahorra ¥6',
+      },
       payUrlKey: 'CN_PAY_URL',
       noteKey: 'CN_PRICE_NOTE',
       cta: {
-        zh: '前往爱发电支付 ¥4.99（微信 / 支付宝）',
+        zh: '立即解锁 ¥4.99（微信 / 支付宝）',
         en: 'Pay ¥4.99 CNY (Alipay / WeChat)',
         fr: 'Payer ¥4.99 CNY',
         es: 'Pagar ¥4.99 CNY',
@@ -73,42 +103,68 @@ export const COMMERCE_CONFIG = {
     },
     EUR: {
       code: 'EUR',
-      tabLabel: '€1.99 EUR',
+      tabLabel: 'EUR €',
       price: '€1.99',
-      origPrice: '€5.99',
-      payUrlKey: 'EUR_PAY_URL',
+      origPrice: '€7.99',
+      badge: {
+        en: '🎄 LIMITED CHRISTMAS OFFER · 75% OFF',
+        zh: '🎄 圣诞限时特惠 · 2.5折',
+        fr: '🎄 OFFRE LIMITÉE DE NOËL · -75%',
+        es: '🎄 OFERTA NAVIDEÑA LIMITADA · 75% DTO',
+      },
+      saveText: {
+        en: 'Save €6.00',
+        zh: '立省 €6.00',
+        fr: 'Économisez 6,00 €',
+        es: 'Ahorra 6,00 €',
+      },
+      payUrlKey: 'EN_PAY_URL_EUR',
+      fallbackPayUrlKey: 'EUR_PAY_URL',
       noteKey: 'EUR_PRICE_NOTE',
       cta: {
-        zh: '支付 €1.99 欧元获取兑换码',
-        en: 'Pay €1.99 · Get Access Code',
+        en: 'Pay €1.99 · Unlock Instantly',
+        zh: '支付 €1.99 立即解锁',
         fr: 'Payer 1,99 € · Débloquer',
         es: 'Pagar 1,99 € · Desbloquear',
       },
       methods: {
-        zh: '支持 Apple Pay · 信用卡 · PayPal · SEPA',
-        en: 'Apple Pay · Card · PayPal · Instant Unlock',
-        fr: 'Apple Pay · Carte · PayPal · Accès immédiat',
-        es: 'Apple Pay · Tarjeta · PayPal · Acceso inmediato',
+        en: 'Visa · Mastercard · Apple Pay · PayPal',
+        zh: '支持 Visa · Mastercard · Apple Pay · PayPal',
+        fr: 'Visa · Mastercard · Apple Pay · PayPal',
+        es: 'Visa · Mastercard · Apple Pay · PayPal',
       },
     },
     USD: {
       code: 'USD',
-      tabLabel: '$1.99 USD',
+      tabLabel: 'USD $',
       price: '$1.99',
-      origPrice: '$5.99',
-      payUrlKey: 'USD_PAY_URL',
+      origPrice: '$7.99',
+      badge: {
+        en: '🎄 LIMITED CHRISTMAS OFFER · 75% OFF',
+        zh: '🎄 圣诞限时特惠 · 2.5折',
+        fr: '🎄 OFFRE LIMITÉE DE NOËL · -75%',
+        es: '🎄 OFERTA NAVIDEÑA LIMITADA · 75% DTO',
+      },
+      saveText: {
+        en: 'Save $6.00',
+        zh: '立省 $6.00',
+        fr: 'Économisez 6,00 $',
+        es: 'Ahorra $6.00',
+      },
+      payUrlKey: 'EN_PAY_URL_USD',
+      fallbackPayUrlKey: 'USD_PAY_URL',
       noteKey: 'USD_PRICE_NOTE',
       cta: {
-        zh: '支付 $1.99 美元获取兑换码',
-        en: 'Pay $1.99 · Get Access Code',
+        en: 'Pay $1.99 · Unlock Instantly',
+        zh: '支付 $1.99 立即解锁',
         fr: 'Payer 1,99 $ · Débloquer',
         es: 'Pagar $1.99 · Desbloquear',
       },
       methods: {
-        zh: '支持 Apple Pay · Google Pay · 信用卡 · PayPal',
-        en: 'Apple Pay · Google Pay · Card · Instant Unlock',
-        fr: 'Apple Pay · Google Pay · Carte · Accès immédiat',
-        es: 'Apple Pay · Google Pay · Tarjeta · Acceso inmediato',
+        en: 'Visa · Mastercard · Apple Pay · PayPal',
+        zh: '支持 Visa · Mastercard · Apple Pay · PayPal',
+        fr: 'Visa · Mastercard · Apple Pay · PayPal',
+        es: 'Visa · Mastercard · Apple Pay · PayPal',
       },
     },
   },
