@@ -130,7 +130,7 @@ export function buildSupportMailtoUrl({
   }
 
   const subject = 'Christmas Card Support & Unlock Assistance';
-  const currLabel = currency === 'EUR' ? 'EUR (€1.99)' : 'USD ($1.99)';
+  const currLabel = currency === 'EUR' ? 'EUR (€2.99)' : 'USD ($2.99)';
   const draftLine = hasDraft
     ? `Draft saved (${photoCount} photo(s) attached)`
     : `No message draft yet (${photoCount} photo(s))`;

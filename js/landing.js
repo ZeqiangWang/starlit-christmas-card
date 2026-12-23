@@ -265,7 +265,7 @@ export class LandingStudio {
     }
   }
 
-  /** 智能识别默认币种：中文→¥4.99 CNY；欧洲时区（Europe/*）→€1.99 EUR；北美及其他→$1.99 USD */
+  /** 智能识别默认币种：中文→¥4.99 CNY；欧洲时区（Europe/*）→€2.99 EUR；北美及其他→$2.99 USD */
   detectDefaultCurrency(lang) {
     if (lang === 'zh') return 'CNY';
     try {
@@ -367,7 +367,7 @@ export class LandingStudio {
                   description: 'Starlit 3D Wax-Sealed Christmas Card · Personal Keepsake Pass',
                   amount: {
                     currency_code: curr,
-                    value: '1.99',
+                    value: '2.99',
                   },
                 },
               ],
@@ -384,10 +384,16 @@ export class LandingStudio {
             try {
               const details = await actions.order.capture();
               const status = String(details?.status || '').toUpperCase();
-              if (status === 'COMPLETED') {
+              const unit = details?.purchase_units?.[0] || {};
+              const capture = unit?.payments?.captures?.[0] || {};
+              const paidVal = Number(capture?.amount?.value ?? unit?.amount?.value ?? 0);
+              const amountOk = !paidVal || Math.abs(paidVal - 2.99) < 0.01;
+              if (status === 'COMPLETED' && amountOk) {
                 await this.handlePaymentSuccess('paypal');
               } else if (errEl) {
-                errEl.textContent = `PayPal status: ${status || 'PENDING'}`;
+                errEl.textContent = !amountOk
+                  ? `PayPal amount mismatch (expected 2.99)`
+                  : `PayPal status: ${status || 'PENDING'}`;
               }
             } catch (err) {
               console.error('[paypal] capture failed:', err);
@@ -907,7 +913,7 @@ export class LandingStudio {
     setTxt('th-name-roseGoldSnow', 'themeRoseGoldSnow');
     setTxt('th-sub-roseGoldSnow', 'themeRoseGoldSnowSub');
 
-    // 解锁弹窗三币种（¥4.99 CNY / €1.99 EUR / $1.99 USD）价格与购买链接
+    // 解锁弹窗三币种（¥4.99 CNY / €2.99 EUR / $2.99 USD）价格与购买链接
     setTxt('pay-title', 'payPanelTitle');
     setTxt('pay-desc', 'payPanelDesc');
     setTxt('pay-code-lbl', 'codeLabel');
@@ -916,25 +922,11 @@ export class LandingStudio {
     this.renderPricingCard(lang);
 
     setTxt('res-title', 'resultTitle');
-    setTxt('btn-share-poster', 'sharePosterBtn');
+    setTxt('btn-preview-mine', 'previewMineBtn');
     setTxt('btn-save-poster', 'savePosterBtn');
+    setTxt('btn-share-wx', 'shareWeChat');
     setTxt('poster-tip', 'posterTip');
     setTxt('res-url-toggle', 'rawUrlToggle');
-
-    // 中英文自适应 2×2 分享按钮文案：
-    // EN 默认：左上 Copy Card Link | 右上 Share on WhatsApp | 左下 Copy Invite Text | 右下 Preview My Card
-    // ZH 中文：左上 💬 分享到微信  | 右上 📋 复制贺卡链接   | 左下 复制邀请文案      | 右下 💌 预览我的贺卡
-    const primaryBtn = document.getElementById('btn-copy-link');
-    const secondaryBtn = document.getElementById('btn-share-wa');
-    if (lang === 'zh') {
-      if (primaryBtn) primaryBtn.textContent = t('shareWeChatPrimary', lang);
-      if (secondaryBtn) secondaryBtn.textContent = t('copyLinkBtn', lang);
-    } else {
-      if (primaryBtn) primaryBtn.textContent = t('copyLinkBtn', lang);
-      if (secondaryBtn) secondaryBtn.textContent = t('shareWhatsApp', lang);
-    }
-    setTxt('btn-share-wx', 'shareWeChat');
-    setTxt('btn-preview-mine', 'previewMineBtn');
 
     // Email 发送面板文案
     setTxt('email-sec-title', 'emailSectionTitle');
@@ -1418,7 +1410,7 @@ export class LandingStudio {
       }
     });
 
-    // 三币种切换（¥4.99 CNY / €1.99 EUR / $1.99 USD）
+    // 三币种切换（¥4.99 CNY / €2.99 EUR / $2.99 USD）
     document.querySelectorAll('.pay-curr-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         const curr = tab.dataset.currency;
@@ -1470,46 +1462,10 @@ export class LandingStudio {
       }
     });
 
-    // ── 高清复古火漆信件图片分享 & 保存 ───────────────────────────
-    document.getElementById('btn-share-poster')?.addEventListener('click', async () => {
-      if (!this.lastGeneratedUrl || !this.lastPayload) return;
-      const uiLang = getLang();
-      const shareLang = this.getShareLang();
-      const poster = this.lastPoster || (await this.renderLetterPoster());
-      if (!poster) return;
-
-      const warmCaption = buildPosterCaption({
-        lang: shareLang,
-        to: this.lastPayload.to,
-        from: this.lastPayload.from,
-      });
-      const fullInvite = buildInviteMessage({
-        lang: shareLang,
-        to: this.lastPayload.to,
-        from: this.lastPayload.from,
-        url: this.lastGeneratedUrl,
-      });
-
-      // 优先在支持原生文件分享的手机浏览器（iOS Safari / Android Chrome）中一步连图带话发送
-      if (poster.blob && typeof File !== 'undefined' && typeof navigator.share === 'function') {
-        try {
-          const posterFile = new File([poster.blob], 'christmas-letter.png', { type: 'image/png' });
-          if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [posterFile] })) {
-            await navigator.share({
-              files: [posterFile],
-              title: buildInviteSubject({ lang: shareLang, to: this.lastPayload.to, from: this.lastPayload.from }),
-              text: warmCaption,
-            });
-            return;
-          }
-        } catch (err) {
-          if (err?.name === 'AbortError') return;
-        }
-      }
-
-      // 桌面端或不支持传图的内置浏览器：优雅降级为「自动下载高清信件图片 + 同步复制暖心文案」
-      this.downloadPosterFile(poster);
-      await this.copyText(fullInvite, t('posterSavedSharedToast', uiLang));
+    // ── 成品页 2+1 按钮交互：第一排 [预览我的贺卡 | 保存信件图片] + 第二排居中 [复制邀请文案] ──
+    document.getElementById('btn-preview-mine')?.addEventListener('click', () => {
+      const latest = this.readFormData();
+      this.callbacks.onPreviewCard?.(latest.msg ? latest : this.lastPayload);
     });
 
     document.getElementById('btn-save-poster')?.addEventListener('click', async () => {
@@ -1520,42 +1476,7 @@ export class LandingStudio {
       this.callbacks.onToast?.(t('posterSavedOnlyToast', getLang()), 2600);
     });
 
-    // ── 2×2 中英文自适应分享按钮 ─────────────────────────────────
-    // 左上高亮主按钮：EN = Copy Card Link（纯链接）；ZH = 💬 分享到微信（复制中文暖心文案+链接 + 友好气泡引导）
-    document.getElementById('btn-copy-link')?.addEventListener('click', () => {
-      if (!this.lastGeneratedUrl || !this.lastPayload) return;
-      const uiLang = getLang();
-      if (uiLang === 'zh') {
-        const text = buildInviteMessage({
-          lang: 'zh',
-          to: this.lastPayload.to,
-          from: this.lastPayload.from,
-          url: this.lastGeneratedUrl,
-        });
-        this.copyText(text, t('wechatGuideToast', 'zh'));
-      } else {
-        this.copyText(this.lastGeneratedUrl, t('copiedToast', uiLang));
-      }
-    });
-
-    // 右上按钮：EN = Share on WhatsApp（暖心英文文案+链接）；ZH = 📋 复制贺卡链接（纯链接）
-    document.getElementById('btn-share-wa')?.addEventListener('click', () => {
-      if (!this.lastGeneratedUrl || !this.lastPayload) return;
-      const uiLang = getLang();
-      if (uiLang === 'zh') {
-        this.copyText(this.lastGeneratedUrl, t('copiedToast', 'zh'));
-      } else {
-        const text = buildInviteMessage({
-          lang: this.getShareLang(),
-          to: this.lastPayload.to,
-          from: this.lastPayload.from,
-          url: this.lastGeneratedUrl,
-        });
-        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-      }
-    });
-
-    // 左下按钮：Copy Invite Text / 复制邀请文案（按钮临时变为 Copied! ✓ / 已复制 ✓，2 秒后恢复）
+    // 第二排唯一居中按钮：Copy Invite Text / 复制邀请文案（同时包含温馨节日邀请文案 + 完整 ?card= 贺卡链接）
     const inviteBtn = document.getElementById('btn-share-wx');
     inviteBtn?.addEventListener('click', async () => {
       if (!this.lastGeneratedUrl || !this.lastPayload) return;
@@ -1572,11 +1493,6 @@ export class LandingStudio {
       this.inviteBtnResetTimer = setTimeout(() => {
         inviteBtn.textContent = t('shareWeChat', getLang());
       }, 2000);
-    });
-
-    document.getElementById('btn-preview-mine')?.addEventListener('click', () => {
-      const latest = this.readFormData();
-      this.callbacks.onPreviewCard?.(latest.msg ? latest : this.lastPayload);
     });
 
     // Module 6：Email 直接转发贺卡（中英文多段落温馨模板 + 3 手势魔法指引 + 完整 ?card= 链接）

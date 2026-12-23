@@ -71,7 +71,7 @@ export default async function handler(req, res) {
             description: 'Starlit 3D Wax-Sealed Christmas Card · Personal Keepsake Pass',
             amount: {
               currency_code: currency,
-              value: '1.99',
+              value: '2.99',
             },
           },
         ],

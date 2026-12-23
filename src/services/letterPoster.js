@@ -34,6 +34,16 @@ const POSTER_THEMES = {
     textSoft: 'rgba(255, 238, 214, 0.84)',
     textMuted: 'rgba(244, 218, 184, 0.64)',
     qrPanelBg: 'rgba(22, 7, 13, 0.72)',
+    qrDecor: {
+      style: 'fireside',
+      pine: '#d4af37',
+      pineDark: '#947420',
+      berry: '#c82838',
+      berryHi: '#ff8a96',
+      accent: '#f5dc99',
+      borderOuter: '#d4af37',
+      borderInner: 'rgba(139, 30, 36, 0.85)',
+    },
   },
   emeraldGold: {
     bgTop: '#041213',
@@ -58,6 +68,16 @@ const POSTER_THEMES = {
     textSoft: 'rgba(234, 248, 238, 0.84)',
     textMuted: 'rgba(218, 236, 220, 0.64)',
     qrPanelBg: 'rgba(5, 22, 19, 0.74)',
+    qrDecor: {
+      style: 'holly',
+      pine: '#2c7d5c',
+      pineDark: '#164d38',
+      berry: '#e5be67',
+      berryHi: '#fff0c2',
+      accent: '#edd492',
+      borderOuter: '#e5c678',
+      borderInner: 'rgba(32, 110, 82, 0.88)',
+    },
   },
   midnightSilver: {
     bgTop: '#050b1c',
@@ -82,6 +102,16 @@ const POSTER_THEMES = {
     textSoft: 'rgba(224, 238, 255, 0.85)',
     textMuted: 'rgba(196, 218, 248, 0.64)',
     qrPanelBg: 'rgba(8, 16, 36, 0.76)',
+    qrDecor: {
+      style: 'aurora',
+      pine: '#9cc6f8',
+      pineDark: '#4f78b8',
+      berry: '#e8f3ff',
+      berryHi: '#ffffff',
+      accent: '#f0d894',
+      borderOuter: '#b8d7ff',
+      borderInner: 'rgba(78, 122, 192, 0.88)',
+    },
   },
   roseGoldSnow: {
     bgTop: '#1e0b15',
@@ -106,6 +136,16 @@ const POSTER_THEMES = {
     textSoft: 'rgba(255, 236, 238, 0.85)',
     textMuted: 'rgba(246, 214, 218, 0.66)',
     qrPanelBg: 'rgba(32, 12, 22, 0.74)',
+    qrDecor: {
+      style: 'starlight',
+      pine: '#eab89a',
+      pineDark: '#a56876',
+      berry: '#f4a2b8',
+      berryHi: '#ffe4ec',
+      accent: '#f8dcb4',
+      borderOuter: '#f2c8a6',
+      borderInner: 'rgba(166, 86, 114, 0.85)',
+    },
   },
 };
 
@@ -433,14 +473,15 @@ function drawLuxuryEnvelope(ctx, cx, cy, w, h, pal) {
 }
 
 /**
- * 将长 URL 渲染到独立的纯黑/纯白无抗锯齿离屏 Canvas（容错等级 L，≥ 288px，带完整 Quiet Zone）
+ * 将长 URL 渲染到独立的温润象牙白 (#FBF8F1) + 纯黑无抗锯齿离屏 Canvas
+ * - 容错等级 L（低密度，确保长链接微信长按 / 相机秒扫）
+ * - 收窄多余白边至 3 格静音区，兼顾柔和视觉与高可靠识别
  */
-function buildCrispQrCanvas(url, targetPx = 296) {
+function buildCrispQrCanvas(url, targetPx = 264) {
   const qrFactory = globalThis.qrcode;
   if (typeof qrFactory !== 'function') {
     throw new Error('QR library not loaded (vendor/qrcode.js)');
   }
-  // 使用 UTF-8 字节编码，容错等级 L（大幅降低长链接二维码密度，确保微信/手机相机 1 秒识别）
   if (qrFactory.stringToBytesFuncs?.UTF8) {
     qrFactory.stringToBytes = qrFactory.stringToBytesFuncs.UTF8;
   }
@@ -449,7 +490,7 @@ function buildCrispQrCanvas(url, targetPx = 296) {
   qr.make();
 
   const modules = qr.getModuleCount();
-  const quiet = 4; // ISO 标准 4 模块纯白安全边
+  const quiet = 3; // 紧凑 3 格扫码静音区（消除厚重纯白块，同时保证微信/手机相机秒扫）
   const totalCells = modules + quiet * 2;
   const cellPx = Math.max(2, Math.floor(targetPx / totalCells));
   const actualSize = totalCells * cellPx;
@@ -460,12 +501,12 @@ function buildCrispQrCanvas(url, targetPx = 296) {
   const qctx = qrCanvas.getContext('2d');
   qctx.imageSmoothingEnabled = false;
 
-  // 纯白背景
-  qctx.fillStyle = '#ffffff';
+  // 温润象牙白底色（#FBF8F1），柔和高级且保持 19:1 超高扫码对比度
+  qctx.fillStyle = '#FBF8F1';
   qctx.fillRect(0, 0, actualSize, actualSize);
 
-  // 纯黑锐利像素点（整数像素坐标，绝不模糊）
-  qctx.fillStyle = '#000000';
+  // 深墨黑锐利像素点（整数像素坐标，绝不模糊）
+  qctx.fillStyle = '#111014';
   for (let r = 0; r < modules; r++) {
     for (let c = 0; c < modules; c++) {
       if (qr.isDark(r, c)) {
@@ -474,6 +515,188 @@ function buildCrispQrCanvas(url, targetPx = 296) {
     }
   }
   return { canvas: qrCanvas, modules, size: actualSize };
+}
+
+/** 矢量绘制圣诞松枝/冬青叶、浆果、雪花与星轨（严格绘于二维码边框外侧，绝不遮挡定位角标） */
+function drawPineSprig(ctx, x, y, angle, len, colMain, colDark) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = colDark;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(len * 0.5, -4, len, 0);
+  ctx.stroke();
+
+  const steps = Math.max(5, Math.floor(len / 7));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / (steps + 1);
+    const sx = t * len;
+    const needle = 7 + (1 - Math.abs(t - 0.5) * 1.4) * 5;
+    ctx.strokeStyle = i % 2 === 0 ? colMain : colDark;
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    ctx.moveTo(sx, -1);
+    ctx.lineTo(sx - 4, -needle);
+    ctx.moveTo(sx, 1);
+    ctx.lineTo(sx - 4, needle);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHollyLeaf(ctx, x, y, angle, scale, fillCol, veinCol) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = fillCol;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(8, -10, 17, -6);
+  ctx.quadraticCurveTo(22, -12, 30, 0);
+  ctx.quadraticCurveTo(22, 12, 17, 6);
+  ctx.quadraticCurveTo(8, 10, 0, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = veinCol;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(2, 0);
+  ctx.lineTo(26, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBerryCluster(ctx, x, y, col, hiCol) {
+  const offsets = [
+    [0, 0, 4.4],
+    [6.5, -3.5, 3.8],
+    [-5.5, 4.2, 3.6],
+  ];
+  for (const [dx, dy, r] of offsets) {
+    ctx.save();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hiCol;
+    ctx.beginPath();
+    ctx.arc(x + dx - r * 0.3, y + dy - r * 0.3, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawMiniSnowflake(ctx, cx, cy, r, color) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI) / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -r);
+    ctx.moveTo(-r * 0.28, -r * 0.62);
+    ctx.lineTo(0, -r * 0.42);
+    ctx.lineTo(r * 0.28, -r * 0.62);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawThemedQrFrameDecor(ctx, x, y, size, pal) {
+  const d = pal.qrDecor || POSTER_THEMES.classicRed.qrDecor;
+
+  // 双层主题色精细圆角边框（紧贴象牙白二维码外缘）
+  ctx.save();
+  drawRoundedRect(ctx, x - 5, y - 5, size + 10, size + 10, 17);
+  ctx.strokeStyle = d.borderOuter;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  drawRoundedRect(ctx, x - 1, y - 1, size + 2, size + 2, 14);
+  ctx.strokeStyle = d.borderInner;
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+  ctx.restore();
+
+  // 四角外侧 & 边缘动态主题圣诞矢量装饰（严格不越界进入二维码内部）
+  const corners = [
+    [x - 4, y - 4, 0],
+    [x + size + 4, y - 4, Math.PI / 2],
+    [x + size + 4, y + size + 4, Math.PI],
+    [x - 4, y + size + 4, -Math.PI / 2],
+  ];
+
+  if (d.style === 'fireside') {
+    // 酒红壁炉：鎏金松枝 + 火漆红浆果 + 烫金星芒
+    drawPineSprig(ctx, x + 2, y - 7, -0.08, 56, d.pine, d.pineDark);
+    drawPineSprig(ctx, x - 7, y + 6, Math.PI / 2 + 0.08, 52, d.pine, d.pineDark);
+    drawBerryCluster(ctx, x - 4, y - 4, d.berry, d.berryHi);
+
+    drawPineSprig(ctx, x + size - 2, y + size + 7, Math.PI - 0.08, 56, d.pine, d.pineDark);
+    drawPineSprig(ctx, x + size + 7, y + size - 6, -Math.PI / 2 + 0.08, 52, d.pine, d.pineDark);
+    drawBerryCluster(ctx, x + size + 4, y + size + 4, d.berry, d.berryHi);
+
+    drawSparkStar(ctx, x + size + 6, y - 7, 10, d.accent, 0.92);
+    drawSparkStar(ctx, x - 7, y + size + 6, 9, d.accent, 0.88);
+    drawSparkStar(ctx, x + size / 2, y - 9, 6.5, d.accent, 0.78);
+  } else if (d.style === 'holly') {
+    // 祖母绿松林：香槟金与冬青叶 + 暖金浆果 + 松针
+    drawHollyLeaf(ctx, x - 2, y - 5, -0.25, 0.92, d.pine, d.accent);
+    drawHollyLeaf(ctx, x - 5, y - 2, 1.35, 0.86, d.pineDark, d.accent);
+    drawBerryCluster(ctx, x - 4, y - 4, d.berry, d.berryHi);
+
+    drawHollyLeaf(ctx, x + size + 2, y + size + 5, Math.PI - 0.25, 0.92, d.pine, d.accent);
+    drawHollyLeaf(ctx, x + size + 5, y + size + 2, -1.78, 0.86, d.pineDark, d.accent);
+    drawBerryCluster(ctx, x + size + 4, y + size + 4, d.berry, d.berryHi);
+
+    drawPineSprig(ctx, x + size - 54, y - 7, 0.05, 50, d.accent, d.pine);
+    drawSparkStar(ctx, x + size + 6, y - 6, 9.5, d.accent, 0.9);
+    drawSparkStar(ctx, x - 6, y + size + 6, 9, d.accent, 0.85);
+  } else if (d.style === 'aurora') {
+    // 午夜冰雪蓝：冰晶银蓝雪花 + 银松针 + 四角星芒
+    drawPineSprig(ctx, x + 4, y - 7, -0.05, 52, d.pine, d.pineDark);
+    drawPineSprig(ctx, x + size - 4, y + size + 7, Math.PI - 0.05, 52, d.pine, d.pineDark);
+    drawMiniSnowflake(ctx, x - 6, y - 6, 13, d.berry);
+    drawMiniSnowflake(ctx, x + size + 6, y + size + 6, 13, d.berry);
+    drawMiniSnowflake(ctx, x + size + 7, y - 5, 9, d.pine);
+    drawSparkStar(ctx, x - 7, y + size + 6, 10, d.accent, 0.95);
+    drawSparkStar(ctx, x + size / 2, y - 9, 7, d.berry, 0.85);
+  } else {
+    // 浪漫初雪玫瑰 / 星河：流光星轨 + 玫瑰金浆果 + 雪花与四角星芒
+    ctx.save();
+    ctx.strokeStyle = d.accent;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.arc(x - 2, y - 2, 16, Math.PI * 0.85, Math.PI * 1.95);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x + size + 2, y + size + 2, 16, -Math.PI * 0.15, Math.PI * 0.95);
+    ctx.stroke();
+    ctx.restore();
+
+    drawPineSprig(ctx, x + 6, y - 7, -0.06, 48, d.pine, d.pineDark);
+    drawPineSprig(ctx, x + size - 6, y + size + 7, Math.PI - 0.06, 48, d.pine, d.pineDark);
+    drawBerryCluster(ctx, x - 4, y - 4, d.berry, d.berryHi);
+    drawMiniSnowflake(ctx, x + size + 6, y - 6, 11, d.accent);
+    drawSparkStar(ctx, x + size + 5, y + size + 5, 11, d.accent, 0.95);
+    drawSparkStar(ctx, x - 6, y + size + 6, 8.5, d.berryHi, 0.88);
+  }
+
+  // 四角微光金点点缀
+  for (const [cx, cy] of corners) {
+    drawSparkStar(ctx, cx, cy, 4.5, d.accent, 0.6);
+  }
 }
 
 /** 文字自动缩放防超宽溢出 */
@@ -668,7 +891,7 @@ export async function generateLetterPoster({
     );
   }
 
-  // 8. 底部高对比度扫码拆信区（纯白安全边 + 纯黑锐利二维码 ≥ 288px，绝无遮挡与渐变）
+  // 8. 底部高对比度扫码拆信区（温润象牙白 #FBF8F1 + 主题圣诞矢量装饰框，严格避开定位角标）
   const panelX = 96;
   const panelY = 1020;
   const panelW = POSTER_W - 192;
@@ -681,25 +904,35 @@ export async function generateLetterPoster({
   ctx.lineWidth = 1.8;
   ctx.stroke();
 
-  // 生成无抗锯齿纯黑纯白二维码
-  const qrBoxSize = 292;
+  // 生成无抗锯齿温润象牙白二维码（268px 居中，外围留出主题圣诞装饰呼吸空间）
+  const qrBoxSize = 268;
   const qrResult = buildCrispQrCanvas(url, qrBoxSize);
-  const qrBoxX = panelX + 24;
+  const qrBoxX = panelX + 34;
   const qrBoxY = panelY + Math.round((panelH - qrBoxSize) / 2);
 
-  // 外层纯白安全底框（确保四边留足纯白 Quiet Zone）
-  drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 14);
-  ctx.fillStyle = '#ffffff';
+  // 圆角温润象牙白安全底框（弱化生硬纯白块）
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.36)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 13);
+  ctx.fillStyle = '#FBF8F1';
   ctx.fill();
+  ctx.restore();
 
   const innerOffset = Math.floor((qrBoxSize - qrResult.size) / 2);
   ctx.save();
+  drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 13);
+  ctx.clip();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(qrResult.canvas, qrBoxX + innerOffset, qrBoxY + innerOffset);
   ctx.restore();
 
+  // 在二维码外围与四角外侧绘制随主题动态切换的圣诞矢量装饰
+  drawThemedQrFrameDecor(ctx, qrBoxX, qrBoxY, qrBoxSize, pal);
+
   // 右侧极简清晰的扫码操作引导
-  const textX = qrBoxX + qrBoxSize + 36;
+  const textX = qrBoxX + qrBoxSize + 40;
   const textMaxW = panelX + panelW - textX - 26;
   ctx.textAlign = 'left';
 

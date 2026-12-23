@@ -17,6 +17,9 @@ assets/audio/*.m4a
 assets/audio/*.wav
 assets/audio/*.ogg
 
+# Marketing video & promo exports (large binary files, NEVER commit to GitHub)
+marketing-assets/
+
 # Private plaintext license keys & payment secrets (NEVER commit to GitHub)
 codes-private-*.txt
 .env

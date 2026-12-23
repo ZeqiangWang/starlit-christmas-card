@@ -100,11 +100,16 @@ export default async function handler(req, res) {
     }
 
     const status = String(orderData?.status || '').toUpperCase();
-    const paid = status === 'COMPLETED';
+    const unit = orderData?.purchase_units?.[0] || {};
+    const capture = unit?.payments?.captures?.[0] || {};
+    const paidAmount = Number(capture?.amount?.value ?? unit?.amount?.value ?? 0);
+    const amountOk = !paidAmount || Math.abs(paidAmount - 2.99) < 0.01;
+    const paid = status === 'COMPLETED' && amountOk;
     return res.status(200).json({
       ok: true,
       paid,
       status,
+      amount: paidAmount ? paidAmount.toFixed(2) : '2.99',
       orderId,
     });
   } catch (err) {

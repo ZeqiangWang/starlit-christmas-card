@@ -50,12 +50,15 @@ export default async function handler(req, res) {
       });
     }
 
-    const paid = data?.payment_status === 'paid' || data?.status === 'complete';
+    const amountTotal = Number(data?.amount_total || 0);
+    const amountOk = !amountTotal || amountTotal >= 299;
+    const paid = (data?.payment_status === 'paid' || data?.status === 'complete') && amountOk;
     return res.status(200).json({
       ok: true,
       paid,
       currency: String(data?.currency || '').toUpperCase(),
-      amountTotal: Number(data?.amount_total || 0),
+      amountTotal,
+      expectedAmountCents: 299,
     });
   } catch (err) {
     return res.status(500).json({

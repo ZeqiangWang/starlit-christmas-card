@@ -1505,27 +1505,50 @@ body:not(.magic-active) #top-controls {
 .poster-actions {
   width: 100%;
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 .poster-actions button {
-  padding: 10px 10px;
-  font-size: 12.5px;
-  border-radius: 10px;
+  padding: 11px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 12px;
   white-space: nowrap;
+}
+.res-btn-divider {
+  width: 100%;
+  height: 1px;
+  margin: 4px 0 12px;
+  background: linear-gradient(90deg, transparent, rgba(255, 217, 138, 0.34), transparent);
 }
 .res-actions {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
-.res-actions button {
-  padding: 9px 10px;
-  font-size: 12.5px;
-  border-radius: 10px;
+.res-actions .res-invite-btn {
+  min-width: 228px;
+  max-width: 100%;
+  padding: 11px 22px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 12px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+/* 成品页三颗主按钮统一暖金外圈光晕 + 金色高亮边框 */
+.poster-glow-btn {
+  border: 1.5px solid rgba(255, 217, 138, 0.78) !important;
+  box-shadow: 0 0 0 1px rgba(255, 224, 150, 0.35), 0 0 22px rgba(255, 206, 108, 0.38), 0 10px 26px rgba(246, 184, 92, 0.24) !important;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+}
+.poster-glow-btn.btn-ghost {
+  background: linear-gradient(145deg, rgba(44, 24, 22, 0.88), rgba(24, 13, 18, 0.92));
+  color: #fff2cf;
+}
+.poster-glow-btn:hover {
+  transform: translate3d(0, -1.5px, 0);
+  border-color: rgba(255, 232, 168, 0.96) !important;
+  box-shadow: 0 0 0 1.5px rgba(255, 230, 165, 0.5), 0 0 28px rgba(255, 214, 122, 0.52), 0 12px 30px rgba(246, 184, 92, 0.32) !important;
 }
 .res-url-details {
   margin-top: 12px;
@@ -1781,16 +1804,41 @@ body:not(.magic-active) #top-controls {
   gap: 7px;
 }
 .pay-paypal-qr-wrap {
-  width: 164px;
-  padding: 7px;
-  border-radius: 14px;
-  background: #ffffff;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  position: relative;
+  width: 196px;
+  height: 196px;
+  padding: 18px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 35%, #161d34 0%, #0A0D18 78%);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52), 0 0 20px rgba(212, 175, 55, 0.16), inset 0 0 16px rgba(139, 30, 36, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.festive-qr-decor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+.pay-paypal-qr-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #FBF8F1;
+  box-shadow: 0 0 0 1.5px rgba(212, 175, 55, 0.6);
 }
 .pay-paypal-qr-wrap img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
   border-radius: 8px;
 }
 .pay-paypal-hint {
@@ -2720,12 +2768,14 @@ body:not(.magic-active) #top-controls {
     padding: 20px 15px;
   }
   .res-actions {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 7px;
+    display: flex;
+    justify-content: center;
   }
-  .res-actions button {
-    font-size: 12px;
-    padding: 9px 6px;
+  .res-actions .res-invite-btn {
+    width: 100%;
+    max-width: 260px;
+    font-size: 12.5px;
+    padding: 10px 14px;
   }
   .vintage-card {
     padding: 22px 18px 20px;

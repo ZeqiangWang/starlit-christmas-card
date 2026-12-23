@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * 💼 商业化收款配置中心（支持 3 币种定价：¥4.99 人民币 / €1.99 欧元 / $1.99 美元）
+ * 💼 商业化收款配置中心（支持 3 币种定价：¥4.99 人民币 / €2.99 欧元 / $2.99 美元）
  * ============================================================================
  * ★ 你只需要修改下方 3 个收款链接（CN_PAY_URL / EUR_PAY_URL / USD_PAY_URL），
  *   即可直接开始面向中国区、欧洲区与全球美元区收款！
@@ -38,34 +38,34 @@ export const COMMERCE_CONFIG = {
   // 已绑定正式上架的 Gumroad 直达结账链接（?wanted=true 直达输卡号/PayPal 结账页，付款后支持一键回跳或 License Key 实时核销）：
   EN_PAY_URL_EUR: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
   EUR_PAY_URL: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
-  EUR_PRICE: '€1.99',
-  EUR_ORIGINAL_PRICE: '€7.99',
-  EUR_DISCOUNT_BADGE: '75% OFF · Christmas Flash Sale',
-  EUR_SAVE_TEXT: 'Save €6.00',
+  EUR_PRICE: '€2.99',
+  EUR_ORIGINAL_PRICE: '€9.99',
+  EUR_DISCOUNT_BADGE: '70% OFF · Christmas Flash Sale',
+  EUR_SAVE_TEXT: 'Save €7.00',
   EUR_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  EUR_PAY_PLATFORM: 'Pay €1.99 · Visa / Card & PayPal',
+  EUR_PAY_PLATFORM: 'Pay €2.99 · Visa / Card & PayPal',
 
   EN_PAY_URL_USD: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
   USD_PAY_URL: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
-  USD_PRICE: '$1.99',
-  USD_ORIGINAL_PRICE: '$7.99',
-  USD_DISCOUNT_BADGE: '75% OFF · Christmas Flash Sale',
-  USD_SAVE_TEXT: 'Save $6.00',
+  USD_PRICE: '$2.99',
+  USD_ORIGINAL_PRICE: '$9.99',
+  USD_DISCOUNT_BADGE: '70% OFF · Christmas Flash Sale',
+  USD_SAVE_TEXT: 'Save $7.00',
   USD_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  USD_PAY_PLATFORM: 'Pay $1.99 · Visa / Card & PayPal',
+  USD_PAY_PLATFORM: 'Pay $2.99 · Visa / Card & PayPal',
 
   // 通用海外收款链接兜底
   EN_PAY_URL: 'https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true',
-  EN_PRICE: '$1.99',
-  EN_ORIGINAL_PRICE: '$7.99',
+  EN_PRICE: '$2.99',
+  EN_ORIGINAL_PRICE: '$9.99',
   EN_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
-  EN_PAY_PLATFORM: 'Pay $1.99 · Visa / Card & PayPal',
+  EN_PAY_PLATFORM: 'Pay $2.99 · Visa / Card & PayPal',
 
   // ── 4. 海外免后端核销扩展配置（Gumroad / PayPal 嵌入式按钮 & 扫码）────
   // 布尔开关：控制是否在海外弹窗下方直接显示「PayPal 收款二维码」（true 显示 / false 一键隐藏）
   SHOW_PAYPAL_QR: true,
-  PAYPAL_QR_IMAGE: './public/paypal-qr.jpg',
-  PAYPAL_RECIPIENT_NAME: 'Wang ZeQiang',
+  PAYPAL_QR_IMAGE: './public/paypal-qr-clean.png',
+  PAYPAL_RECIPIENT_NAME: '',
   // 可选 PayPal JS SDK 客户端 ID（在 developer.paypal.com 创建 Live App 后填入，即可在海外弹窗内直接渲染 PayPalButtons，onApprove 捕获完成后自动解锁直达成品页）：
   PAYPAL_CLIENT_ID: '',
   // 可选 Gumroad 核销（已绑定你的 Gumroad 商品 Product ID，同时支持 Visa/Mastercard/Apple Pay 与一客一码实时验码）：
@@ -109,28 +109,28 @@ export const COMMERCE_CONFIG = {
     EUR: {
       code: 'EUR',
       tabLabel: 'EUR €',
-      price: '€1.99',
-      origPrice: '€7.99',
+      price: '€2.99',
+      origPrice: '€9.99',
       badge: {
-        en: '🎄 LIMITED CHRISTMAS OFFER · 75% OFF',
-        zh: '🎄 圣诞限时特惠 · 2.5折',
-        fr: '🎄 OFFRE LIMITÉE DE NOËL · -75%',
-        es: '🎄 OFERTA NAVIDEÑA LIMITADA · 75% DTO',
+        en: '🎄 LIMITED CHRISTMAS OFFER · 70% OFF',
+        zh: '🎄 圣诞限时特惠 · 3折',
+        fr: '🎄 OFFRE LIMITÉE DE NOËL · -70%',
+        es: '🎄 OFERTA NAVIDEÑA LIMITADA · 70% DTO',
       },
       saveText: {
-        en: 'Save €6.00',
-        zh: '立省 €6.00',
-        fr: 'Économisez 6,00 €',
-        es: 'Ahorra 6,00 €',
+        en: 'Save €7.00',
+        zh: '立省 €7.00',
+        fr: 'Économisez 7,00 €',
+        es: 'Ahorra €7.00',
       },
       payUrlKey: 'EN_PAY_URL_EUR',
       fallbackPayUrlKey: 'EUR_PAY_URL',
       noteKey: 'EUR_PRICE_NOTE',
       cta: {
-        en: 'Pay €1.99 · Visa / Card & PayPal',
-        zh: '支付 €1.99 · Visa 银行卡 / PayPal 直连结账',
-        fr: 'Payer 1,99 € · Visa / Carte & PayPal',
-        es: 'Pagar 1,99 € · Visa / Tarjeta y PayPal',
+        en: 'Pay €2.99 · Visa / Card & PayPal',
+        zh: '支付 €2.99 · Visa 银行卡 / PayPal 直连结账',
+        fr: 'Payer 2,99 € · Visa / Carte & PayPal',
+        es: 'Pagar 2,99 € · Visa / Tarjeta y PayPal',
       },
       methods: {
         en: 'Visa · Mastercard · Apple Pay · PayPal',
@@ -142,28 +142,28 @@ export const COMMERCE_CONFIG = {
     USD: {
       code: 'USD',
       tabLabel: 'USD $',
-      price: '$1.99',
-      origPrice: '$7.99',
+      price: '$2.99',
+      origPrice: '$9.99',
       badge: {
-        en: '🎄 LIMITED CHRISTMAS OFFER · 75% OFF',
-        zh: '🎄 圣诞限时特惠 · 2.5折',
-        fr: '🎄 OFFRE LIMITÉE DE NOËL · -75%',
-        es: '🎄 OFERTA NAVIDEÑA LIMITADA · 75% DTO',
+        en: '🎄 LIMITED CHRISTMAS OFFER · 70% OFF',
+        zh: '🎄 圣诞限时特惠 · 3折',
+        fr: '🎄 OFFRE LIMITÉE DE NOËL · -70%',
+        es: '🎄 OFERTA NAVIDEÑA LIMITADA · 70% DTO',
       },
       saveText: {
-        en: 'Save $6.00',
-        zh: '立省 $6.00',
-        fr: 'Économisez 6,00 $',
-        es: 'Ahorra $6.00',
+        en: 'Save $7.00',
+        zh: '立省 $7.00',
+        fr: 'Économisez 7,00 $',
+        es: 'Ahorra $7.00',
       },
       payUrlKey: 'EN_PAY_URL_USD',
       fallbackPayUrlKey: 'USD_PAY_URL',
       noteKey: 'USD_PRICE_NOTE',
       cta: {
-        en: 'Pay $1.99 · Visa / Card & PayPal',
-        zh: '支付 $1.99 · Visa 银行卡 / PayPal 直连结账',
-        fr: 'Payer 1,99 $ · Visa / Carte & PayPal',
-        es: 'Pagar $1.99 · Visa / Tarjeta y PayPal',
+        en: 'Pay $2.99 · Visa / Card & PayPal',
+        zh: '支付 $2.99 · Visa 银行卡 / PayPal 直连结账',
+        fr: 'Payer 2,99 $ · Visa / Carte & PayPal',
+        es: 'Pagar $2.99 · Visa / Tarjeta y PayPal',
       },
       methods: {
         en: 'Visa · Mastercard · Apple Pay · PayPal',
