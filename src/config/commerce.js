@@ -58,14 +58,14 @@ export const COMMERCE_CONFIG = {
   EN_PRICE_NOTE: 'One-Time Payment · Permanent Link · Instant Access',
   EN_PAY_PLATFORM: 'Pay $1.99 · Visa / Card & PayPal',
 
-  // ── 4. 海外免后端核销扩展配置（Ko-fi / PayPal 折叠扫码 / 可选 Gumroad）────
-  // 布尔开关：控制是否在海外弹窗下方显示克制的「直接扫码 PayPal 付款」折叠区（true 显示 / false 一键隐藏）
+  // ── 4. 海外免后端核销扩展配置（Gumroad / PayPal 嵌入式按钮 & 扫码）────
+  // 布尔开关：控制是否在海外弹窗下方直接显示「PayPal 收款二维码」（true 显示 / false 一键隐藏）
   SHOW_PAYPAL_QR: true,
   PAYPAL_QR_IMAGE: './public/paypal-qr.jpg',
   PAYPAL_RECIPIENT_NAME: 'Wang ZeQiang',
-  // 可选 Gumroad 核销（已绑定你的 Gumroad 商品 Product ID，Publish 上架后在上方填入 ?wanted=true 直达结账链即可同时支持 Visa/Mastercard/Apple Pay 与一客一码实时验码）：
-  // 直达卡号/PayPal结账页（Gumroad 点 Publish 上架后填入 EN_PAY_URL_EUR / EN_PAY_URL_USD）：
-  // https://zeqiang.gumroad.com/l/starlit-christmas-card?wanted=true
+  // 可选 PayPal JS SDK 客户端 ID（在 developer.paypal.com 创建 Live App 后填入，即可在海外弹窗内直接渲染 PayPalButtons，onApprove 捕获完成后自动解锁直达成品页）：
+  PAYPAL_CLIENT_ID: '',
+  // 可选 Gumroad 核销（已绑定你的 Gumroad 商品 Product ID，同时支持 Visa/Mastercard/Apple Pay 与一客一码实时验码）：
   GUMROAD_PRODUCT_ID: 'rSoDCy1_MP1gv4e5pfqkug==',
   GUMROAD_OVERLAY: false,
 

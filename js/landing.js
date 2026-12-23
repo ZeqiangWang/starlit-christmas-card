@@ -58,6 +58,10 @@ export class LandingStudio {
     this.draftSaveTimer = null;
     this.inviteBtnResetTimer = null;
     this.pollTimer = null;
+    this.paypalRenderedCurrency = null;
+    this.paypalSdkPromise = null;
+    this.paypalSdkCurrency = null;
+    this._paymentSuccessBusy = false;
 
     this.bindEvents();
     this.restoreFormDraft();
@@ -88,14 +92,74 @@ export class LandingStudio {
       if (e.key !== key && e.key !== legacyKey) return;
       if (e.newValue === 'true' || e.newValue === '1') {
         if (this.unlocked) return;
-        this.unlocked = true;
-        this.clearPendingCheckoutFlag();
-        this.syncUnlockButtons();
-        this.closePayModal();
-        this.callbacks.onToast?.(t('payUnlockRestoredToast', getLang()), 4200);
-        document.getElementById('btn-generate-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        this.handlePaymentSuccess('sync', { restoreDraft: false });
       }
     });
+  }
+
+  /**
+   * 统一「支付成功 → 自动解锁 → 直达成品页」核心状态流：
+   * 兼容 wechat / alipay / paypal / stripe / gumroad / unlock / code / sync 全渠道：
+   * 1. 立即写入 xmas_card_unlocked = true，完整保留当前表单文字与 12 张 Cloudinary 照片；
+   * 2. 自动关闭支付弹窗并弹出节日成功提示；
+   * 3. 若已填写祝福语（或收件人/寄件人），自动生成 ?card= 专属链接与 1080×1440 高清火漆信件海报并平滑滚动到成品区；
+   *    若必填祝福语尚空，平滑滚动到编辑区并脉冲高亮已解锁的「生成专属贺卡」按钮。
+   */
+  async handlePaymentSuccess(provider = 'payment', { restoreDraft = false } = {}) {
+    if (this._paymentSuccessBusy) return;
+    this._paymentSuccessBusy = true;
+    try {
+      this.stopPayPolling();
+      this.saveUnlockedState();
+      if (restoreDraft) {
+        this.restoreFormDraft({ silent: true });
+      } else {
+        this.saveFormDraft({ pendingCheckout: false });
+      }
+      this.clearPendingCheckoutFlag();
+      this.updateMsgCounter();
+      this.renderPhotoGrid();
+      this.syncUnlockButtons();
+      this.closePayModal();
+
+      const lang = getLang();
+      const data = this.readFormData();
+      const hasRequiredMsg = Boolean(data.msg);
+
+      if (hasRequiredMsg) {
+        this.callbacks.onToast?.(t('paySuccessReady', lang), 4200);
+        await this.generateShareLink({ fromPaymentSuccess: true });
+        if (this.resultBox) {
+          this.resultBox.classList.remove('result-ready-glow');
+          void this.resultBox.offsetWidth;
+          this.resultBox.classList.add('result-ready-glow');
+          setTimeout(() => {
+            this.resultBox?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        }
+      } else {
+        this.callbacks.onToast?.(t('paySuccessNeedForm', lang), 4200);
+        const ctaBtn = document.getElementById('btn-generate-card');
+        const msgInput = document.getElementById('inp-msg');
+        setTimeout(() => {
+          (msgInput || ctaBtn)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (ctaBtn) {
+            ctaBtn.classList.remove('unlock-ready-pulse');
+            void ctaBtn.offsetWidth;
+            ctaBtn.classList.add('unlock-ready-pulse');
+            setTimeout(() => ctaBtn.classList.remove('unlock-ready-pulse'), 3000);
+          }
+        }, 120);
+      }
+
+      if (provider) {
+        try {
+          window.dispatchEvent(new CustomEvent('starlit:payment-success', { detail: { provider } }));
+        } catch {}
+      }
+    } finally {
+      this._paymentSuccessBusy = false;
+    }
   }
 
   scheduleDraftSave() {
@@ -183,7 +247,7 @@ export class LandingStudio {
       if (Array.isArray(d.photoTokens) && d.photoTokens.length) {
         this.callbacks.restoreDraftPhotos?.(d.photoTokens, d.photoTitles || []);
       }
-      const hasAutoUnlockParam = /[?&](unlock|code|checkout_session_id|session_id)=/i.test(location.search);
+      const hasAutoUnlockParam = /[?&](unlock|code|checkout_session_id|session_id|payment|token)=/i.test(location.search);
       if (!silent && !hasAutoUnlockParam && d.pendingCheckout && !this.unlocked && d.msg) {
         setTimeout(() => {
           if (!this.unlocked) {
@@ -218,35 +282,181 @@ export class LandingStudio {
     document.head.appendChild(s);
   }
 
+  /** 动态加载 PayPal JS SDK（仅在配置了 PAYPAL_CLIENT_ID 或页面已注入 window.paypal 时启用） */
+  loadPayPalSdk(currency = 'USD') {
+    const curr = currency === 'EUR' ? 'EUR' : 'USD';
+    if (window.paypal && typeof window.paypal.Buttons === 'function') {
+      return Promise.resolve(window.paypal);
+    }
+    const clientId = String(COMMERCE_CONFIG.PAYPAL_CLIENT_ID || '').trim();
+    if (!clientId) return Promise.resolve(null);
+
+    if (this.paypalSdkPromise && this.paypalSdkCurrency === curr) {
+      return this.paypalSdkPromise;
+    }
+
+    const oldScript = document.getElementById('paypal-js-sdk');
+    if (oldScript) oldScript.remove();
+
+    this.paypalSdkCurrency = curr;
+    this.paypalSdkPromise = new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.id = 'paypal-js-sdk';
+      s.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(curr)}&intent=capture`;
+      s.async = true;
+      s.onload = () => resolve(window.paypal || null);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+    return this.paypalSdkPromise;
+  }
+
+  /** 渲染海外版 PayPal 嵌入式按钮（onApprove 捕获 status === 'COMPLETED' 后自动调用 handlePaymentSuccess('paypal')） */
+  async renderPayPalButtons(currency = this.currency) {
+    const container = document.getElementById('paypal-buttons-container');
+    if (!container) return;
+
+    if (currency === 'CNY') {
+      container.hidden = true;
+      return;
+    }
+
+    const curr = currency === 'EUR' ? 'EUR' : 'USD';
+    const hasInjectedSdk = Boolean(window.paypal && typeof window.paypal.Buttons === 'function');
+    const hasClientId = Boolean(String(COMMERCE_CONFIG.PAYPAL_CLIENT_ID || '').trim());
+    if (!hasInjectedSdk && !hasClientId) {
+      container.hidden = true;
+      return;
+    }
+
+    const sdk = await this.loadPayPalSdk(curr);
+    if (!sdk || typeof sdk.Buttons !== 'function') {
+      container.hidden = true;
+      return;
+    }
+
+    container.hidden = false;
+    if (this.paypalRenderedCurrency === curr && container.childElementCount > 0) {
+      return;
+    }
+
+    container.innerHTML = '';
+    this.paypalRenderedCurrency = curr;
+    const returnUrl = `${window.location.origin}/?payment=paypal_success`;
+    const cancelUrl = `${window.location.origin}/`;
+
+    try {
+      sdk
+        .Buttons({
+          style: {
+            layout: 'vertical',
+            color: 'gold',
+            shape: 'pill',
+            label: 'paypal',
+            height: 42,
+          },
+          createOrder: (_data, actions) => {
+            this.saveFormDraft({ pendingCheckout: true });
+            return actions.order.create({
+              purchase_units: [
+                {
+                  description: 'Starlit 3D Wax-Sealed Christmas Card · Personal Keepsake Pass',
+                  amount: {
+                    currency_code: curr,
+                    value: '1.99',
+                  },
+                },
+              ],
+              application_context: {
+                brand_name: 'Starlit Christmas Card',
+                user_action: 'PAY_NOW',
+                return_url: returnUrl,
+                cancel_url: cancelUrl,
+              },
+            });
+          },
+          onApprove: async (_data, actions) => {
+            const errEl = document.getElementById('pay-error');
+            try {
+              const details = await actions.order.capture();
+              const status = String(details?.status || '').toUpperCase();
+              if (status === 'COMPLETED') {
+                await this.handlePaymentSuccess('paypal');
+              } else if (errEl) {
+                errEl.textContent = `PayPal status: ${status || 'PENDING'}`;
+              }
+            } catch (err) {
+              console.error('[paypal] capture failed:', err);
+              if (errEl) errEl.textContent = err?.message || 'PayPal capture failed — please try again.';
+            }
+          },
+          onError: (err) => {
+            console.warn('[paypal] button error:', err);
+          },
+        })
+        .render('#paypal-buttons-container');
+    } catch (err) {
+      console.warn('[paypal] render skipped:', err);
+      container.hidden = true;
+    }
+  }
+
   /**
    * 付款成功自动跳回免输码解锁：
-   * 1. Stripe Payment Link 回跳：?checkout_session_id=cs_...（经 /api/verify-stripe 服务端验单）
-   * 2. 通用卡密回跳：?unlock=<有效卡密>（验证 SHA-256 后立即清除地址栏参数）
+   * 1. PayPal 跳转回跳：?payment=paypal_success（或 ?token=<ORDER_ID>），经 /api/verify-paypal 核验并自动进入成品页
+   * 2. Stripe Payment Link 回跳：?checkout_session_id=cs_...（经 /api/verify-stripe 服务端验单）
+   * 3. 通用卡密回跳：?unlock=<有效卡密>（验证 SHA-256 后立即清除地址栏参数并自动进入成品页）
    */
   async checkAutoUnlockFromUrl() {
     try {
       const params = new URLSearchParams(location.search);
       const apiBase = (COMMERCE_CONFIG.AUTO_PAY_API_BASE || '').replace(/\/+$/, '');
+      const cleanParamsAndReplace = (keys) => {
+        keys.forEach((k) => params.delete(k));
+        const nextQuery = params.toString();
+        const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
+        window.history.replaceState(null, '', cleanUrl);
+      };
 
-      // 方案 B：Stripe Payment Link 付款后自动回跳验证
+      // 方案 1：PayPal 外部跳转结账回跳（return_url = `${origin}/?payment=paypal_success`）
+      const paymentParam = params.get('payment');
+      const paypalToken = params.get('token') || '';
+      const isPayPalReturn =
+        paymentParam === 'paypal_success' ||
+        Boolean(paypalToken && (params.get('PayerID') || paymentParam === 'paypal'));
+      if (isPayPalReturn) {
+        let verified = false;
+        if (paypalToken) {
+          try {
+            const ppRes = await fetch(
+              `${apiBase}/api/verify-paypal?token=${encodeURIComponent(paypalToken)}`
+            );
+            if (ppRes.ok) {
+              const ppData = await ppRes.json();
+              if (ppData?.paid || String(ppData?.status || '').toUpperCase() === 'COMPLETED') {
+                verified = true;
+              }
+            }
+          } catch (err) {
+            console.warn('[paypal] return verify skipped:', err);
+          }
+        }
+        cleanParamsAndReplace(['payment', 'token', 'PayerID']);
+        if (verified) {
+          await this.handlePaymentSuccess('paypal', { restoreDraft: true });
+          return;
+        }
+      }
+
+      // 方案 2：Stripe Payment Link 付款后自动回跳验证
       const stripeSession = params.get('checkout_session_id') || params.get('session_id');
       if (stripeSession) {
         try {
           const stRes = await fetch(`${apiBase}/api/verify-stripe?session_id=${encodeURIComponent(stripeSession)}`);
           const stData = await stRes.json();
           if (stData?.paid) {
-            this.saveUnlockedState();
-            this.clearPendingCheckoutFlag();
-            params.delete('checkout_session_id');
-            params.delete('session_id');
-            const nextQuery = params.toString();
-            const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
-            history.replaceState(null, '', cleanUrl);
-            this.callbacks.onToast?.(t('payStripeSuccess', getLang()), 3800);
-            const draft = this.readFormData();
-            if (draft.msg) {
-              await this.generateShareLink();
-            }
+            cleanParamsAndReplace(['checkout_session_id', 'session_id']);
+            await this.handlePaymentSuccess('stripe', { restoreDraft: true });
             return;
           }
         } catch (err) {
@@ -258,27 +468,13 @@ export class LandingStudio {
         setTimeout(() => this.openPayModal(), 160);
       }
 
-      // 通用 ?unlock=<CODE> 一键回跳自动解锁（兼容 ?lang=en&unlock=... 任意参数组合）：
-      // 1. SHA-256 哈希校验 → 2. 写入 xmas_card_unlocked=true → 3. 恢复草稿文字与 12 张照片
-      // → 4. 立刻 replaceState 清除地址栏 unlock 参数防泄露 → 5. 提示并平滑滚动到生成按钮！
+      // 方案 3：通用 ?unlock=<CODE> 一键回跳自动解锁（兼容 ?lang=en&unlock=... 任意参数组合）
       const token = params.get('unlock') || params.get('code');
       if (!token) return;
       const ok = await verifyAccessCode(token, COMMERCE_CONFIG.VALID_CODE_HASHES);
       if (ok) {
-        this.saveUnlockedState();
-        this.restoreFormDraft({ silent: true });
-        this.clearPendingCheckoutFlag();
-        this.updateMsgCounter();
-        params.delete('unlock');
-        params.delete('code');
-        const nextQuery = params.toString();
-        const cleanUrl = `${location.pathname}${nextQuery ? '?' + nextQuery : ''}${location.hash}`;
-        window.history.replaceState(null, '', cleanUrl);
-        this.closePayModal();
-        this.callbacks.onToast?.(t('payUnlockRestoredToast', getLang()), 4600);
-        setTimeout(() => {
-          document.getElementById('btn-generate-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 180);
+        cleanParamsAndReplace(['unlock', 'code']);
+        await this.handlePaymentSuccess('unlock', { restoreDraft: true });
       }
     } catch {}
   }
@@ -384,6 +580,9 @@ export class LandingStudio {
         Boolean(COMMERCE_CONFIG.AUTO_PAY_API_BASE || !location.hostname.endsWith('.github.io'));
       scanRow.hidden = !showScan;
     }
+
+    // 海外模式下若配置了 PAYPAL_CLIENT_ID 或已注入 PayPal JS SDK，自动渲染嵌入式 PayPalButtons
+    this.renderPayPalButtons(this.currency);
   }
 
   stopPayPolling() {
@@ -479,11 +678,7 @@ export class LandingStudio {
                   const st = await stRes.json();
                   if (st?.paid) {
                     this.stopPayPolling();
-                    this.saveUnlockedState();
-                    this.clearPendingCheckoutFlag();
-                    this.closePayModal();
-                    this.callbacks.onToast?.('🎉 微信支付成功！已为你自动解锁并生成专属贺卡链接', 3800);
-                    await this.generateShareLink();
+                    await this.handlePaymentSuccess('wechat');
                   }
                 } catch {}
               }, 2000);
@@ -551,11 +746,7 @@ export class LandingStudio {
           const st = await stRes.json();
           if (st?.paid) {
             this.stopPayPolling();
-            this.saveUnlockedState();
-            this.clearPendingCheckoutFlag();
-            this.closePayModal();
-            this.callbacks.onToast?.('🎉 支付成功！已为你自动解锁并生成专属贺卡链接', 3600);
-            await this.generateShareLink();
+            await this.handlePaymentSuccess(channel);
           }
         } catch {}
       }, 2000);
@@ -1001,6 +1192,7 @@ export class LandingStudio {
     if (errEl) errEl.textContent = '';
     if (this.currency !== 'CNY') {
       this.saveFormDraft({ pendingCheckout: true });
+      this.renderPayPalButtons(this.currency);
     }
     this.payModal.classList.add('open');
   }
@@ -1059,11 +1251,7 @@ export class LandingStudio {
       }
 
       if (errEl) errEl.textContent = '';
-      this.saveUnlockedState();
-      this.clearPendingCheckoutFlag();
-      this.closePayModal();
-      this.callbacks.onToast?.(t('codeSuccess', lang), 3200);
-      await this.generateShareLink();
+      await this.handlePaymentSuccess(gumroadProductId ? 'gumroad' : 'code');
     } finally {
       if (btn) {
         btn.disabled = false;
